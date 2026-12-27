@@ -1,0 +1,16 @@
+TIANHAO    /    Peptide imaging laboratory
+Windows x64    ·    Version 1.0.0
+
+1. Extract the entire archive to a writable folder. Keep the _internal folder beside Tianhao.exe.
+2. Double-click Tianhao.exe. The application opens a private address on this computer in your default browser. Keep the launcher open.
+3. Select Open reference set to review 12 ADEL development images. For your own study, start a new project, set the image scale and add de-identified images.
+4. Inspect tissue, the DAB map and scale sensitivity. Assign a common specimen code to replicate images. Project > Check for reused images compares fingerprints.
+5. Open Assays to review published measurements or import CSV files. Open Panel, set the pair count, then build and inspect the allocation.
+6. Lock and blind the selection. Save the private project, the assignment key and a separate blank sheet. Return measurements using the supplied tokens.
+7. Use Project > Save before closing. Save to an approved location. Saved files contain analysis images and can contain the unblinding key. A new tab starts a fresh workspace.
+8. End session stops the local service. The optional model review requires a separate provider and transmits an aggregate prompt after explicit confirmation.
+
+Use for research. The interface supplies experimental control rankings. Clinical diagnosis and treatment selection require independent assessment.
+
+https://github.com/caoqianglab/Tianhao
+

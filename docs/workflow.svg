@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="498" viewBox="0 0 1380 498" role="img" aria-labelledby="title desc">
+<title id="title">Tianhao research workflow</title>
+<desc id="desc">Review HER2 image scale and masks, rank a paired peptide assay, match upper and lower controls, then return signals with blinded tokens.</desc>
+<defs>
+ <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#69998b" stroke-width="1.3"/></pattern>
+ <pattern id="holes" width="38" height="31" patternUnits="userSpaceOnUse" x="0" y="0"><circle cx="19" cy="15.5" r="9" stroke="#829f96" stroke-width="2" fill="#f7faf8"/></pattern>
+ <g id="step"><rect width="306" height="320" rx="20" fill="#fff" stroke="#cfdfd7" stroke-width="1.5"/></g>
+ <g id="arr" stroke="#1c605b" fill="#fff" stroke-width="1.8"><circle r="19" fill="#f6f8f3" stroke="#c9ddd4"/><path d="M-8 0H8L2-6M8 0 2 6" stroke-linecap="round" stroke-linejoin="round"/></g>
+ <g id="left"><circle r="7" fill="#22695d"/></g><g id="right"><circle r="7" fill="#b45639"/></g>
+ <style>text{font-family:'Segoe UI',Arial,sans-serif;fill:#19383a}.title{font-family:Georgia,'Times New Roman',serif;font-size:36px}.cap{font-size:15px;font-weight:600;letter-spacing:2px;fill:#27695d}.sub{font-family:Georgia,'Times New Roman',serif;font-size:26px}.p{font-size:18px;fill:#354f50}.foot{font-size:17px;fill:#354f50;font-weight:500}</style>
+</defs>
+<rect x="1" y="1" width="1378" height="496" rx="24" fill="#f5f8f3" stroke="#dae6dd"/>
+<g transform="translate(39 28)"><path d="M0 15Q30-12 37 6C44 24 21 22 17 39M0 26C16 8 29 8 27 15 25 22 11 22 8 35" fill="none" stroke="#23655a" stroke-width="4" stroke-linecap="round"/><circle cx="35" cy="35" r="5" fill="#b45c42"/></g>
+<text class="title" x="99" y="60">Tianhao</text><path d="M262 31V65" stroke="#b7d0c4" stroke-width="2"/><text x="286" y="55" font-size="23">Tissue controls for HER2 peptide imaging</text><text x="1343" y="54" text-anchor="end" class="cap">LOCAL WORKSPACE</text>
+<g transform="translate(36 94)">
+<use href="#step"/><text x="23" y="38" class="cap">01   /   SPECIMENS</text>
+<g transform="translate(44 59)">
+<path d="M20 68C-9 39 29 1 78 21S159-11 197 25 173 92 132 85 103 130 57 108 55 85 20 68Z" fill="#d4e8de" stroke="#579485" stroke-width="2"/>
+<path d="M33 62Q14 28 66 35C134 60 166-1 187 35S148 57 118 72 69 105 57 76Z" fill="#b4d6c6" stroke="#4a8e7d" stroke-width="2"/>
+<path d="M107 40C143 30 160 45 150 57S97 63 107 40M34 51Q35 32 64 45T56 68Z" fill="#c68766"/>
+<rect x="0" y="0" width="220" height="120" fill="url(#grid)"/>
+<path d="M80 40H100V60H80Z" stroke="#174b47" fill="none" stroke-width="2.5"/><path d="M180 20H200V40H180Z" fill="#354f50"/><path d="M181 39L199 21" stroke="#ffdfad" stroke-width="2"/>
+</g>
+<text x="23" y="224" class="sub">Inspect the stain</text><text class="p" x="23" y="259">Check scale, tissue coverage</text><text class="p" x="23" y="285">and the effect of each mask.</text>
+</g>
+<g transform="translate(370 94)">
+<use href="#step"/><text x="23" y="38" class="cap">02   /   ASSAYS</text>
+<g transform="translate(34 75)" class="p">
+<path d="M45 0H236M45 30H236M45 60H236M45 90H236" stroke="#d6e5dd" stroke-width="2"/>
+<text x="0" y="6">0</text><text x="0" y="36">1+</text><text x="0" y="66">2+</text><text x="0" y="96">3+</text>
+<g fill="#73a496"><circle cx="83" r="5"/><circle cx="115" r="5"/><circle cx="127" r="5"/><circle cx="63" cy="30" r="5"/><circle cx="79" cy="30" r="5"/><circle cx="122" cy="30" r="5"/><circle cx="176" cy="60" r="5"/><circle cx="121" cy="60" r="5"/><circle cx="190" cy="60" r="5"/><circle cx="212" cy="60" r="5"/><circle cx="158" cy="90" r="5"/><circle cx="201" cy="90" r="5"/><circle cx="228" cy="90" r="5"/></g>
+<path d="M108-11V11M88 19V41M175 49V71M195 79V101" stroke="#164d4b" stroke-width="3"/>
+<path d="M82 11H128M79 41H98M167 71H182M185 101H205" stroke="#ba6644" stroke-width="4" stroke-linecap="round"/>
+</g><text x="23" y="224" class="sub">Align measured ranks</text><text class="p" x="23" y="259">Give each subject one vote</text><text class="p" x="23" y="285">within the paired study.</text>
+</g>
+<g transform="translate(704 94)">
+<use href="#step"/><text x="23" y="38" class="cap">03   /   PANEL</text>
+<g transform="translate(58 73)">
+ <path d="M0 0H190M0 32H190M0 64H190M0 96H190" stroke="#c9d9d0" stroke-width="3"/>
+ <path d="M10 0H35M64 32H78M110 64H127M158 96H182" stroke="#805847" stroke-width="3"/>
+ <use href="#left" x="10"/><use href="#right" x="35"/><use href="#left" x="78" y="32"/><use href="#right" x="64" y="32"/><use href="#left" x="110" y="64"/><use href="#right" x="127" y="64"/><use href="#left" x="182" y="96"/><use href="#right" x="158" y="96"/>
+</g><text x="23" y="224" class="sub">Pair opposing controls</text><text class="p" x="23" y="259">Match tissue fractions and</text><text class="p" x="23" y="285">test selection stability.</text>
+</g>
+<g transform="translate(1038 94)">
+<use href="#step"/><text x="23" y="38" class="cap">04   /   READOUT</text>
+<g transform="translate(59 75)"><rect x="-11" y="-10" width="212" height="113" rx="15" fill="#edf5f0" stroke="#8caf9e" stroke-width="1.6"/>
+<rect width="190" height="93" fill="url(#holes)"/>
+<g fill="#2a655f"><circle cx="19" cy="15.5" r="7"/><circle cx="57" cy="77.5" r="7"/><circle cx="133" cy="46.5" r="7"/><circle cx="95" cy="15.5" r="7"/></g>
+<g fill="#ba6949"><circle cx="95" cy="46.5" r="7"/><circle cx="171" cy="15.5" r="7"/><circle cx="19" cy="77.5" r="7"/><circle cx="133" cy="77.5" r="7"/></g></g>
+<text x="23" y="224" class="sub">Read by token</text><text class="p" x="23" y="259">Return measured signals</text><text class="p" x="23" y="285">and compare paired arms.</text>
+</g>
+<use href="#arr" x="356" y="216"/><use href="#arr" x="690" y="216"/><use href="#arr" x="1024" y="216"/>
+<circle cx="48" cy="456" r="5" fill="#1b6a5e"/><text class="foot" x="63" y="462">Private project file</text><circle cx="337" cy="456" r="5" fill="#1b6a5e"/><text class="foot" x="352" y="462">Separate assignment key</text><circle cx="680" cy="456" r="5" fill="#1b6a5e"/><text class="foot" x="695" y="462">Measurement tables</text><text x="1344" y="462" text-anchor="end" class="foot">Schematic · research use</text>
+</svg>

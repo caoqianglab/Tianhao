@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tianhao · Peptide imaging laboratory</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/ui.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<a href="#workspace" class="sr">Skip to workspace</a>
+<header><div class="nav wrap">
+ <div class="brand"><img src="/mark.svg" width="40" height="40" alt=""><span>Tianhao</span></div>
+ <nav id="stages" aria-label="Research stages"></nav>
+ <div class="tools">
+ <button data-action="connect" id="api" class="soft"><i data-icon="key"></i> Model &amp; API</button>
+ <button data-action="project"><i data-icon="folder"></i> Project</button>
+ <button data-action="help" class="icon" title="Field guide" aria-label="Field guide"><i data-icon="help"></i></button>
+ </div></div></header>
+<main class="wrap" id="workspace" tabindex="-1"></main>
+<footer class="wrap"><div><span class="activeDot"></span><span id="status">Local session</span> <span class="sep">/</span> Research use <span class="sep">/</span> <span id="version"></span></div>
+<div><button data-action="sources" class="link">Methods &amp; sources</button><span class="sep">·</span><button data-action="end" class="link">End session</button></div></footer>
+
+<div id="busy" hidden><div><span class="spin"></span><div><b id="task">Working</b><progress></progress><small id="counter"></small></div><button data-action="cancel" id="cancel">Stop</button></div></div>
+<dialog id="dialog" aria-labelledby="dtitle"></dialog>
+<input type="file" hidden id="picker">
+</body></html>

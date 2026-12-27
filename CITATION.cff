@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If Tianhao supports your research, please cite this software and credit the underlying datasets you use."
+title: "Tianhao — tissue control selection for HER2 peptide imaging"
+type: software
+authors:
+  - name: caoqianglab
+version: "1.0.0"
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/caoqianglab/Tianhao"
+url: "https://github.com/caoqianglab/Tianhao/releases/tag/v1.0.0"
+keywords:
+  - digital pathology
+  - peptide imaging
+  - immunohistochemistry
+  - HER2
+  - blinded assessment
+

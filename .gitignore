@@ -1,0 +1,13 @@
+__pycache__/
+*.py[co]
+.env*
+.venv/
+venv/
+dist/
+build/
+*.spec
+*.tianhao
+Tianhao-*.csv
+.DS_Store
+Thumbs.db
+
