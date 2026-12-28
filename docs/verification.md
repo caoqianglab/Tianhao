@@ -14,5 +14,5 @@ Tianhao 1.0.0 was checked at three boundaries. The tests concern computation and
 | Optional provider | An instrumented loopback endpoint and a local Qwen2.5-1.5B-Instruct Q4_K_M server | The request matched the preview. Eight final local requests on two count fixtures returned valid identifier sets. This checks the connector and response format. |
 | Packaged execution | Two independent processes in a Unicode directory, four clients and 52 repeated measurements | Source and executable votes agreed exactly. Both sessions stopped and closed their ports. |
 
-Run `python -m unittest discover -s tests -v` for the 38 bundled regression checks. They use the supplied data, numerical fixtures and a local provider stub. No external account or model service is needed.
+Run `python -m unittest discover -s tests -v` for the bundled regression checks. They use the supplied data, numerical fixtures and a local provider stub. No external account or model service is needed.
 

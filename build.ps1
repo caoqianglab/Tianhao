@@ -19,7 +19,7 @@ try {
         "$PSScriptRoot/start.py"
     if ($LASTEXITCODE) { throw "The build failed." }
     $out = Join-Path $OutputDirectory 'Tianhao'
-    foreach ($file in @('LICENSE','DATA_NOTICE.md','CITATION.cff','START_HERE.txt')) {
+    foreach ($file in @('LICENSE','DATA_NOTICE.md','CITATION.cff','START_HERE.txt','CHANGELOG.md')) {
         Copy-Item -LiteralPath $file -Destination $out -Force
     }
     New-Item -ItemType Directory -Path (Join-Path $out 'docs') -Force | Out-Null

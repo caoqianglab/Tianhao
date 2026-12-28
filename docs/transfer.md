@@ -7,7 +7,7 @@
 1. Open **Panel** and select **Transfer study**.
 2. Download **Transfer schema** for optical measurements or **Panel schema** for a tracer panel. Each download describes the input fields. The transfer schema also lists the exact optical column names in `x-optical-columns`.
 3. Choose a UTF-8 JSON file under **Study file**. Supply one input object conforming to the chosen schema. Select **Run study**.
-4. Select **Result JSON** to save the full result before closing the dialog. The probability preview shows at most eight specimens. The downloaded file preserves the order of all target rows.
+4. Select **Result JSON** to save the full result before closing the dialog. **Predictions CSV** provides one row per target specimen. The preview shows at most eight specimens. The downloaded file preserves the order of all target rows.
 
 The study runs locally and leaves the current panel and its blind key unchanged. Keep a separate row map linking de-identified specimens to their matrix positions. The row map is particularly useful when reserving a subset of a larger batch.
 
@@ -113,6 +113,14 @@ np.testing.assert_allclose(
 
 The result contains `source` and `target` row counts, the chosen `kind` and a `prob` matrix. Preserve the original predictor's output when comparing the native estimate and the 50:50 blend. An external predictor must use the same row order and class conventions.
 
+### Read the grade margin
+
+The preview uses the largest unrounded probability and resolves exact ties in column order. **Predictions CSV** gives the zero-based target index, label scale, four probabilities as fractions and the leading class. For breast grades the final column, `margin_2plus_pp`, is
+
+`100 × (p[2] − max(p[0], p[1], p[3]))`.
+
+For example, probabilities of 0.04, 0.37, 0.40 and 0.19 put 2+ ahead of 1+ by 3 percentage points. A negative margin means another grade has greater support. A zero margin means that 2+ ties for the lead. Use the unrounded CSV values to examine close decisions. The margin describes the supplied evidence and carries no clinical threshold. Atlas exports retain the four intensity labels and omit the breast-specific margin.
+
 ### Reserve two specimens per arm
 
 Supply 4–12 breast probability rows and 8–600 lesion records. Each record has a de-identified subject code, an integer grade, a positive probe ratio and a positive reference ratio from the same lesion. Each grade needs at least two distinct participants so that all four grades remain represented after an omission. Every lesion from a participant must carry the same subject code and grade.
@@ -138,9 +146,42 @@ The arrays `lower` and `upper` each contain two **zero-based indices into the su
 
 ## How the estimates are obtained
 
-In version 1.3.0, `transport.analyse` runs `transport.generalize(X, y, Z, domain)` before the optional equal-weight blend. The estimator uses only the arrays supplied at run time. To compare it with the previous release on the same observations, use `transport.estimate(X, y, Z, domain)[2]`.
+In version 1.4.0, `transport.analyse` runs `transport.generalize(X, y, Z, domain)` before the optional equal-weight blend. The estimator uses the arrays supplied at run time. Preserve the target batch and its ordering when comparing versions.
 
-### Multi-domain optical consensus
+```python
+inputs = [study[key] for key in ("X", "y", "Z", "domain")]
+current = transport.generalize(*inputs)
+previous = transport.generalize_13(*inputs)
+np.testing.assert_allclose(current, native["prob"])
+previous_blend = transport.combine(base, previous)
+current_blend = transport.combine(base, current)
+```
+
+### Adjacent grade boundaries in version 1.4.0
+
+Each boundary compares one pair of neighbouring categories. The two boundaries around 2+ carry separate weights. A feature can distinguish 1+ from 2+ even if it contributes little to distinguishing 2+ from 3+.
+
+1. Start with the six optical feature families described below. Within each source with at least two observations per grade, compute adjacent mean differences in feature ranks. Divide each difference by the square root of the sum of the two within-grade variances plus 0.02.
+2. Orient each feature by the sign of its summed mean differences. For each boundary, subtract half the between-source standard deviation from the oriented mean effect and truncate at zero. Multiply by the optical consensus weights. Normalise separately for each boundary, restoring the sign when projecting ranks.
+3. Use the midpoint of adjacent grade means as the boundary on each scale. An adjustment of half the difference between equally spaced cumulative fractions and observed source fractions, limited to ±0.05, tempers uneven training counts on the within-source scale.
+4. Compute the ratio of target to source interquartile range on the pooled stain index. Squaring the positive part of one minus this ratio increases the weight of pooled reference ranks for a narrow target range. The correction recedes when many target rows reach the extreme 2% of the pooled scale. Individual extremes retain local support from the pooled reference.
+5. Convert each signed distance from its boundary into a cumulative probability with a logistic scale of 0.035. Sort the three cumulative probabilities within each row before taking successive differences from 0 to 1. The ordinal estimate supplies a fraction `0.8 × min(1, 8f)` of the native prediction, where `f` is the least frequent grade’s share of the labelled rows. The optical consensus supplies the remainder. Thus a rare grade reduces the influence of the ordinal component below its 80% ceiling. Any external blend follows this step.
+
+The ordinal calculation requires 24 distinct target profiles on the weighted features, a contributing source with at least two examples of each grade, and a total feature strength of at least 0.05 at every boundary. Other inputs retain the version 1.3.0 prediction. This includes binary reference studies and the eight-row schema example above.
+
+The following synthetic example supplies a full range of ranks on 32 distinct target rows. It exercises all three boundaries and calculates the signed margin directly.
+
+```python
+x = np.repeat(((np.arange(64) + 0.5) / 64)[:, None], 78, axis=1)
+y = np.repeat(np.arange(4), 16)
+z = x[::2]
+probs = transport.generalize(x, y, z)
+margin_pp = 100 * (probs[:, 2] - probs[:, [0, 1, 3]].max(axis=1))
+assert probs.shape == (32, 4)
+assert np.any(margin_pp > 0) and np.any(margin_pp < 0)
+```
+
+### Multi-domain optical consensus in version 1.3.0
 
 The estimator ranks each measurement inside its own source and the incoming batch. Within each source with at least eight observations it computes the fraction of variability explained by category, with 0.25 added to the variance denominator. It subtracts half the between-source standard deviation from the mean association, truncates at zero and reduces the weight when category effects disagree in direction. Six groups describe optical density, extent, regional burden, boundaries, colour contrast and stain share. Within each group, squared associations distribute the weight of its strongest measure. The weights are normalised across groups.
 

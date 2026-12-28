@@ -159,7 +159,87 @@ def _smooth(u, v, labels, groups, bandwidth):
     return np.vstack(out)
 
 
+def _ordinal(a, b, ax, az, labels, groups, w, previous):
+    """Estimate three local grade boundaries on two reference scales.
+
+    a and b are within-source and within-batch midranks. ax and az use
+    the pooled training reference. No target outcomes enter either scale.
+    """
+    # Small or repeated batches cannot establish reliable quartiles.
+    if (len(b) < 24 or labels.sum(axis=0).min() < 2
+            or len(np.unique(b[:, w > 0], axis=0)) < 24):
+        return previous
+
+    effects, centres, anchors, priors = [], [], [], []
+    for g in np.unique(groups):
+        ix = groups == g
+        if ix.sum() < 8:
+            continue
+        h = labels[ix]
+        count = h.sum(0)
+        if count.min() < 2:
+            continue
+        local = a[ix]
+        mu = (h.T @ local) / count[:, None]
+        ref = (h.T @ ax[ix]) / count[:, None]
+        var = np.maximum(0., (h.T @ (local**2)) / count[:, None] - mu**2)
+        effects.append(np.diff(mu, axis=0) / np.sqrt(var[1:] + var[:-1] + .02))
+        centres.append((mu[1:] + mu[:-1]) * .5)
+        anchors.append((ref[1:] + ref[:-1]) * .5)
+        priors.append(count / len(h))
+    if not effects:
+        return previous
+
+    # Prefer channels with ordered, reproducible changes at each boundary.
+    effect = np.mean(effects, axis=0)
+    direction = np.sign(effect.sum(axis=0))
+    strength = w * np.maximum(0., direction * effect - .5*np.std(effects, axis=0))
+    total = strength.sum(axis=1, keepdims=True)
+    if total.min() < .05:
+        return previous
+    axis = (strength / total) * direction
+
+    # A contracted target range can inflate weak changes into whole grades.
+    # Anchor those batches on the pooled scale, except where that scale clips.
+    def iqr(v):
+        lo, hi = np.quantile(v, [.25, .75], method="averaged_inverted_cdf")
+        return hi - lo
+
+    train = ax @ w
+    incoming = az @ w
+    contraction = np.clip(1. - iqr(incoming) / max(iqr(train), 1.e-8), 0., 1.)
+    edge = np.clip(1. - np.minimum(incoming, 1. - incoming) / .02, 0., 1.)
+    guard = np.clip(1. - 4.*edge.mean(), 0., 1.)
+    anchor = contraction**2 * guard
+    # Use endpoint evidence locally, but never pin an entire shifted batch.
+    local = anchor + (1. - anchor) * edge * min(1., 2.*(1. - edge.mean()))
+    observed = ((1. - local[:, None])*b + local[:, None]*az) @ axis.T
+    # Damp the displacement of rank cutoffs due to unequal training counts.
+    prior = np.cumsum(np.mean(priors, axis=0))[:3]
+    offset = np.clip(.5*(np.arange(1, 4)/4. - prior), -.05, .05)
+    centre = np.sum(axis * np.mean(centres, axis=0), axis=1) + guard*offset
+    pooled = np.sum(axis * np.mean(anchors, axis=0), axis=1)
+    cuts = (1. - anchor)*centre + anchor*pooled
+    # Monotone rearrangement prevents crossing cumulative probabilities.
+    cdf = 1. / (1. + np.exp(np.clip((observed - cuts) / .035, -40., 40.)))
+    ordinal = np.diff(np.sort(cdf, axis=1), axis=1, prepend=0., append=1.)
+    # Limit the influence of the boundaries when any grade accounts for
+    # less than half of its equal-share frequency in the source labels.
+    mix = .8 * min(1., 8.*labels.mean(axis=0).min())
+    return mix*ordinal + (1. - mix)*previous
+
+
+def generalize_13(X, y, Z, domain=None):
+    """Return the version 1.3 optical consensus for paired comparisons."""
+    return _fit(X, y, Z, domain, ordinal=False)
+
+
 def generalize(X, y, Z, domain=None):
+    """Optical consensus with ordinal refinement for four-grade inputs."""
+    return _fit(X, y, Z, domain, ordinal=True)
+
+
+def _fit(X, y, Z, domain, ordinal):
     """Source and batch ranks, source-stable stain channels and local voting.
 
     Domain codes refer to labelled sources. Incoming specimens form a single
@@ -188,8 +268,9 @@ def generalize(X, y, Z, domain=None):
     morphology = _kernel(a * weighted, b * weighted, labels)
     p = .15 * source + .15 * relative + .35 * curve + .35 * morphology
     # A narrow absolute range should not be stretched into all four grades.
-    raw = _ranks(x, x) @ w
-    incoming = _ranks(z, x) @ w
+    ax, az = _ranks(x, x), _ranks(z, x)
+    raw = ax @ w
+    incoming = az @ w
     span = np.std(incoming) / max(np.std(raw), 1.e-8)
     overlap = np.clip(1. - 2. * abs(incoming.mean() - raw.mean()), 0., 1.)
     compression = float(np.clip(1. - span, 0., .7) * overlap)
@@ -201,7 +282,8 @@ def generalize(X, y, Z, domain=None):
         p /= p.sum(axis=1, keepdims=True)
         p = (1. - compression) * p + compression * source
     p[:, labels.sum(axis=0) == 0] = 0.
-    return p / p.sum(axis=1, keepdims=True)
+    p = p / p.sum(axis=1, keepdims=True)
+    return _ordinal(a, b, ax, az, labels, groups, w, p) if ordinal else p
 
 
 

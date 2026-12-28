@@ -2,7 +2,7 @@
 
 **Digital pathology for HER2 peptide imaging**
 
-[Download Windows x64](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Windows-x64.zip) · [Source archive](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Source.zip) · [Checksums](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/SHA256SUMS.txt) · [Methods](docs/methods.md) · [Data credits](DATA_NOTICE.md)
+[Download Windows x64](https://github.com/caoqianglab/Tianhao/releases/download/v1.4.0/Tianhao-1.4.0-Windows-x64.zip) · [Source archive](https://github.com/caoqianglab/Tianhao/releases/download/v1.4.0/Tianhao-1.4.0-Source.zip) · [Checksums](https://github.com/caoqianglab/Tianhao/releases/download/v1.4.0/SHA256SUMS.txt) · [Methods](docs/methods.md) · [Data credits](DATA_NOTICE.md)
 
 A peptide imaging study with room for twenty tissue controls must decide which twenty to reserve. Apparent staining intensity offers a starting point. The decision also depends on how the probe behaves across expression levels, whether several fields represent the same specimen and how much the selection changes when a small reference series loses one observation.
 
@@ -14,11 +14,13 @@ Tianhao brings these decisions into one local workspace. It reads HER2 immunosta
 
 Open **Panel → Transfer study** to estimate four-category probabilities for an unlabelled batch. Supply a reference table of optical measurements and its source labels. When available, a second set of probabilities can be combined with the optical estimate. The [transfer guide](docs/transfer.md) gives both input schemas and a Python example.
 
+Version 1.4 estimates each boundary between adjacent grades separately when the source covers all four grades and the target has at least 24 distinct optical profiles. The [transfer guide](docs/transfer.md) describes the evidence required at each boundary. **Predictions CSV** gives the probability of each grade, the leading grade and the difference between the probability of 2+ and that of its strongest competitor. A margin close to zero identifies specimens whose ordering may change with a small shift in the evidence. See the [release notes](CHANGELOG.md) for the version history.
+
 For breast HER2 grades, the same dialogue also evaluates a fixed panel of two lower and two upper controls. It compares the selection with the best available separation over participant omissions in both the probe and paired tracer profiles. The output identifies the four specimens and the largest loss of separation. Other staining scales remain separate.
 
 ## Start on Windows
 
-1. Download the [Windows ZIP](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Windows-x64.zip). Extract the entire folder.
+1. Download the [Windows ZIP](https://github.com/caoqianglab/Tianhao/releases/download/v1.4.0/Tianhao-1.4.0-Windows-x64.zip). Extract the entire folder.
 2. Double-click **Tianhao.exe**. Keep the launcher open while working in the browser. No Python installation or account is required.
 3. Choose **Open reference set** to explore twelve development images. Choose **Project → New project** to begin a separate study.
 4. Save the private project before closing. Use **End session** to stop the local service.

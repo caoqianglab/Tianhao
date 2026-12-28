@@ -429,17 +429,34 @@ function studyType(data){
  }
  return type;
 }
+function transferRows(a){
+ const breast=a.kind==='breast';
+ const names=breast?['0','1+','2+','3+']:['Negative','Weak','Moderate','Strong'];
+ const rows=a.prob.map((p,i)=>{
+  const top=names[p.indexOf(Math.max(...p))];
+  const gap=100*(p[2]-Math.max(p[0],p[1],p[3]));
+  return {i,p,top,gap};
+ });
+ return {breast,names,rows};
+}
+function transferCSV(a){
+ const {breast,names,rows}=transferRows(a);
+ const columns=breast?['p0','p1plus','p2plus','p3plus']:names.map(v=>'p_'+v.toLowerCase());
+ return [['index','kind',...columns,'leading_class',...(breast?['margin_2plus_pp']:[])],
+  ...rows.map(({i,p,top,gap})=>[i,a.kind,...p,top,...(breast?[gap]:[])])];
+}
 function studySummary(type,a){
  if(type==='robust'){
   const summary=fact('Lower indices',a.lower.join(', '))+fact('Upper indices',a.upper.join(', '))+fact('Worst regret',fmt(a.regret,5));
   return `<div class="facts">${summary}</div><p>Indices start at 0 in the supplied probability matrix. Worst regret measures the largest loss of arm separation relative to the best panel for each profile.</p><small>${a.regrets.length} profiles · the JSON lists probe and paired contrast in that order for each omitted subject, sorted by subject code.</small>`;
  }
- const names=a.kind==='atlas'?['Negative','Weak','Moderate','Strong']:['0','1+','2+','3+'];
- const rows=a.prob.slice(0,8).map((p,i)=>[i,...p.map(n=>pc(n,2))]);
+ const {breast,names,rows}=transferRows(a);
+ const preview=rows.slice(0,8).map(({i,p,top,gap})=>[i,...p.map(n=>pc(n,2)),'<strong>'+top+'</strong>',...(breast?[fmt(gap,2)]:[])]);
  return `<div class="facts">${fact('Source rows',a.source)}${fact('Target rows',a.target)}${fact('Label scale',a.kind==='atlas'?'Intensity':'IHC grade')}</div>
- <small><strong>Multi-domain optical consensus</strong></small>
- <small>First ${rows.length} of ${a.prob.length} target rows · indices start at 0. All probabilities are in the JSON download.</small>
- ${table(['Index',...names],rows)}`;
+ <div class="between"><strong>Four-category transfer</strong>${btn('saveTransferCSV','Predictions CSV','download','soft')}</div>
+ <small>First ${preview.length} of ${rows.length} target rows · indices start at 0. Both exports include every row.</small>
+ ${table(['Index',...names,'Leading',...(breast?['2+ margin (pp)']:[])],preview)}
+ <small>Leading class uses unrounded values, with ties resolved in column order.${breast?' The margin is the probability of 2+ minus the largest competing probability, in percentage points.':''}</small>`;
 }
 async function runTransfer(){
  const input=$('#transferFile'),file=input?.files[0],button=$('[data-action="runTransfer"]');
@@ -761,6 +778,10 @@ const act=async(a,v,el)=>{
  case 'exportPanel':saveCSV('panel',[['unit','n','mean_tissue','ihc_index','rule','score','arm','pair','stability','member_sha256'],...p.plan.cases.map(c=>[c.unit,c.n,c.tissue,c.expected,p.mode,c.score,c.arm,c.pair,c.stability,c.members.join('|')])]);break;
  case 'transferStudy':transferDialog();break;
  case 'studySchema':download('Tianhao-'+v+'-schema.json',JSON.stringify(studySchema(v),null,2),'application/json');break;
+ case 'saveTransferCSV':{
+  const out=$('[data-action="saveTransfer"]').output;
+  if(out?.type==='transfer')saveCSV('transfer-predictions',transferCSV(out.answer));
+  break;}
  case 'saveTransfer':{
   const out=el.output;
   if(out)download('Tianhao-'+out.type+'-result.json',JSON.stringify(out.answer,null,2),'application/json');

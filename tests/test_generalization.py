@@ -141,5 +141,59 @@ class GeneralizationTests(unittest.TestCase):
             transport.analyse(x, y, extra, domain=d)
 
 
+class OrdinalTests(unittest.TestCase):
+    def setUp(self):
+        self.rng = np.random.default_rng(108)
+        self.y = np.tile(np.repeat(np.arange(4), [30, 20, 16, 26]), 2)
+        self.d = np.repeat([0, 1], 92)
+        self.x = self.sample(self.y + .5*self.d)
+        self.truth = np.repeat(np.arange(4), [35, 30, 28, 31])
+        self.z = self.sample(self.truth)
+
+    def sample(self, location):
+        return location[:, None] + self.rng.normal(0., .08, (len(location), 78))
+
+    def test_ordering_when_the_pooled_reference_saturates(self):
+        for shift in (-20., 0., 20.):
+            with self.subTest(shift=shift):
+                z = self.z + shift
+                p = transport.generalize(self.x, self.y, z, self.d)
+                self.assertGreaterEqual(p.min(), 0.)
+                np.testing.assert_allclose(p.sum(1), 1., rtol=0., atol=1e-12)
+                np.testing.assert_array_equal(p.argmax(1), self.truth)
+                reversed_fit = transport.generalize(self.x, 3 - self.y, z, self.d)
+                np.testing.assert_allclose(reversed_fit, p[:, ::-1], atol=1e-12)
+
+    def test_contracted_intermediate_batch(self):
+        z = self.sample(np.full(99, 2.))
+        p = transport.generalize(self.x, self.y, z, self.d)
+        # A narrow batch inside the source range need not span four grades.
+        np.testing.assert_array_equal(p.argmax(1), np.full(99, 2))
+        repeated = transport.generalize(self.x, self.y, np.tile(z, (2, 1)), self.d)
+        np.testing.assert_allclose(repeated, np.tile(p, (2, 1)), atol=1e-12)
+
+    def test_small_or_incomplete_support_keeps_the_consensus(self):
+        for x, y, z, d in (
+            (self.x, self.y, self.z[:23], self.d),
+            (self.x, self.y, np.tile(self.z[:12], (4, 1)), self.d),
+            (self.x, np.minimum(self.y, 2), self.z, self.d),
+            (self.x, self.y, self.z, np.arange(len(self.y))),
+            (self.x, self.y, self.z, self.y // 2),
+        ):
+            old = transport.generalize_13(x, y, z, d)
+            np.testing.assert_array_equal(transport.generalize(x, y, z, d), old)
+
+    def test_blend_uses_new_ordinal_probabilities_once(self):
+        x, y, z, d = self.x, self.y, self.z, self.d
+        base = self.rng.dirichlet(np.ones(4), len(z))
+        previous = transport.generalize_13(x, y, z, d)
+        native = transport.generalize(x, y, z, d)
+        self.assertGreater(abs(previous - native).max(), .01)
+        out = transport.analyse(x, y, z, domain=d, base=base)
+        np.testing.assert_allclose(out['prob'], (native + base) / 2., atol=1e-12)
+        # Retain the earlier fit as a read-only baseline across calls.
+        np.testing.assert_array_equal(transport.generalize_13(x, y, z, d), previous)
+
+
 if __name__ == "__main__":
     unittest.main()
