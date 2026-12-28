@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, http.server, json, secrets, threading, time, webbrowser, sys, os
 from urllib.parse import urlsplit, parse_qs
-from . import VERSION, optics, panel, review, overlap, continuity, workflow, study
+from . import VERSION, optics, panel, review, overlap, continuity, workflow, study, robust, transport
 from .optics import InputError
 from functools import lru_cache
 from pathlib import Path
@@ -17,6 +17,14 @@ def stock(name):
     return (panel.ASSETS/STOCK[name]).read_text(encoding='utf8')
 
 def action(name,data):
+    if name=='transfer':
+        if not {'X','y','Z'} <= set(data) <= {'X','y','Z','domain','base','kind'}:
+            raise InputError("Unexpected transfer input. Use X, y, Z, domain, base and kind.")
+        return transport.analyse(**data)
+    if name=='robust':
+        if set(data)!={'prob','lesions'}:
+            raise InputError("Supply grade probabilities and paired tracer measurements.")
+        return robust.select(data['prob'], robust.profiles(data['lesions']))
     if name=='info':
         return dict(version=VERSION,providers=review.PROVIDERS,
                     **{k:stock(k) for k in STOCK})
@@ -114,7 +122,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             name=target.path[5:]
             size=int(self.headers['Content-Length'])
             image=name=='image'
-            limit=24*1024**2 if image else 4*1024**2
+            limit=24*1024**2 if image or name=='transfer' else 4*1024**2
             if not 0<=size<=limit:return self.send(413,dict(error='The input exceeds the allowed size.'))
             if self.headers.get_content_type()!=('application/octet-stream' if image else 'application/json'):
                 return self.send(415,dict(error='Incorrect request format.'))

@@ -368,9 +368,110 @@ function exportRecommendation(){
  });
  saveCSV('pair-recommendation',[['snapshot_rule','current_rule','lower','snapshot_upper','planned_upper','recommended_upper','lower_tissue','recommended_upper_tissue','allowance','mean_mismatch'],...rows]);
 }
+// The transfer dialog holds its input and result only while it is open.
+const transferColumns='tissue dab_mean dab_sd dab_p10 dab_p50 dab_p75 dab_p90 dab_p95 dab_p99 haem_mean haem_sd haem_p10 haem_p50 haem_p75 haem_p90 haem_p95 haem_p99 share_mean share_sd share_p10 share_p50 share_p75 share_p90 share_p95 share_p99 brown_mean brown_sd brown_p10 brown_p50 brown_p75 brown_p90 brown_p95 brown_p99 density_mean density_sd density_p10 density_p50 density_p75 density_p90 density_p95 density_p99 above_0.05 above_0.1 above_0.2 above_0.4 above_0.65 brown_area relative_dab field_dab_mean field_dab_sd field_dab_p10 field_dab_p50 field_dab_p75 field_dab_p90 field_dab_p95 field_dab_p99 field_share_mean field_share_sd field_share_p10 field_share_p50 field_share_p75 field_share_p90 field_share_p95 field_share_p99 field_brown_mean field_brown_sd field_brown_p10 field_brown_p50 field_brown_p75 field_brown_p90 field_brown_p95 field_brown_p99 field_hot field_spread dab_edge dab_edge90 haem_edge haem_edge90'.split(' ');
+function studySchema(type){
+ const grade={type:'integer',minimum:0,maximum:3};
+ const matrix=(low,high,row)=>({type:'array',minItems:low,maxItems:high,items:row});
+ const votes={...matrix(4,4,{type:'number',minimum:0,maximum:1}),description:'Four class probabilities in increasing label order. Each row must sum to one.'};
+ const optics={...matrix(78,78,{type:'number'}),description:'One numeric row per specimen. Use the 78 optical columns in the order given in x-optical-columns.'};
+ const paired={type:'number',minimum:1e-12,maximum:1e12};
+ const schema={$schema:'https://json-schema.org/draft/2020-12/schema',type:'object',additionalProperties:false};
+ if(type==='robust')return {...schema,title:'Tianhao | Robust tracer panel',required:['prob','lesions'],properties:{
+  prob:matrix(4,12,votes),
+  lesions:{...matrix(8,600,{type:'object',required:['subject','grade','ratio','reference'],additionalProperties:false,
+   properties:{subject:{type:'string',minLength:1,maxLength:48,description:'De-identified subject code. Give all lesions from one subject the same grade.'},grade,ratio:paired,reference:paired}}),
+   description:'Use at least two distinct participants per grade. Each lesion has a positive probe ratio and a corresponding reference ratio.'}
+ }};
+ return {...schema,title:'Tianhao | Optical transfer',required:['X','y','Z','kind'],'x-optical-columns':transferColumns,properties:{
+  X:matrix(12,2500,optics),y:{...matrix(12,2500,grade),description:'One training label for each row of X.'},
+  Z:matrix(1,3000,optics),base:{...matrix(1,3000,votes),description:'Optional. One initial probability vector for each target row in Z.'},
+  domain:{...matrix(12,2500,{type:'integer'}),description:'Optional. One source group identifier for each row of X.'},
+  kind:{enum:['breast','atlas'],description:'Use breast for IHC grades or atlas for staining intensities.'}
+ }};
+}
+function transferDialog(){
+ modal('Transfer study',`<p>Choose an analysis by loading one JSON file. Calculations run on this computer, separately from the current panel. Download the result before closing.</p>
+ <div class="duo study-guides">
+ <section><div class="kicker">Optical transfer</div><h3>Estimate class probabilities</h3>
+ <p>Supply labelled <code>X</code> and <code>y</code>, unlabelled <code>Z</code> and a <code>kind</code> of breast or atlas. Each optical row uses 78 measurements in schema order.</p>
+ ${btn('studySchema','Transfer schema','download','tiny',false,'transfer')}</section>
+ <section><div class="kicker">Robust tracer panel</div><h3>Reserve two per arm</h3>
+ <p>Supply <code>prob</code> for 4–12 breast specimens and paired <code>lesions</code>. Use at least two participants per grade. Each profile omits one participant.</p>
+ ${btn('studySchema','Panel schema','download','tiny',false,'robust')}</section></div>
+ <div class="study-form"><label>Study file<input id="transferFile" type="file" accept=".json,application/json" aria-describedby="studyHint"></label>
+ ${btn('runTransfer','Run study','next','primary',true)}</div>
+ <small id="studyHint">UTF-8 JSON · up to 24 MiB · use de-identified records. Both schemas contain field definitions only.</small>
+ <div id="studyStatus" role="status" aria-live="polite"></div>
+ <section id="studyResult" class="stack" hidden><div class="between"><h3 id="studyTitle"></h3>${btn('saveTransfer','Result JSON','download','soft')}</div>
+ <div id="studySummary" class="stack"></div></section>`,true);
+ const input=$('#transferFile');
+ input.addEventListener('change',()=>{
+  $('#error').hidden=true;$('#studyResult').hidden=true;$('#studySummary').replaceChildren();
+  $('[data-action="saveTransfer"]').output=null;
+  const file=input.files[0];
+  $('[data-action="runTransfer"]').disabled=!file;
+  $('#studyStatus').textContent=file?'Ready to analyse on this computer.':'';
+ });
+}
+function studyType(data){
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Choose one JSON object for a transfer study or a tracer panel.');
+ const robust='prob' in data||'lesions' in data;
+ const type=robust?'robust':'transfer',schema=studySchema(type);
+ if(schema.required.some(k=>!(k in data)))throw Error('Required fields for this file are '+schema.required.join(', ')+'.');
+ if(Object.keys(data).some(k=>!Object.hasOwn(schema.properties,k)))throw Error('Unexpected fields. Use one schema per file and omit extra columns.');
+ if(robust){
+  if(!Array.isArray(data.prob)||!Array.isArray(data.lesions))throw Error('Supply arrays for prob and lesions.');
+ }else{
+  if(!['breast','atlas'].includes(data.kind))throw Error('Choose breast or atlas for kind.');
+  if(![data.X,data.y,data.Z].every(Array.isArray))throw Error('Supply arrays for X, y and Z.');
+  if(data.y.length!==data.X.length)throw Error('Supply one training label per source row.');
+ }
+ return type;
+}
+function studySummary(type,a){
+ if(type==='robust'){
+  const summary=fact('Lower indices',a.lower.join(', '))+fact('Upper indices',a.upper.join(', '))+fact('Worst regret',fmt(a.regret,5));
+  return `<div class="facts">${summary}</div><p>Indices start at 0 in the supplied probability matrix. Worst regret measures the largest loss of arm separation relative to the best panel for each profile.</p><small>${a.regrets.length} profiles · the JSON lists probe and paired contrast in that order for each omitted subject, sorted by subject code.</small>`;
+ }
+ const names=a.kind==='atlas'?['Negative','Weak','Moderate','Strong']:['0','1+','2+','3+'];
+ const rows=a.prob.slice(0,8).map((p,i)=>[i,...p.map(n=>pc(n,2))]);
+ return `<div class="facts">${fact('Source rows',a.source)}${fact('Target rows',a.target)}${fact('Label scale',a.kind==='atlas'?'Intensity':'IHC grade')}</div>
+ <small>First ${rows.length} of ${a.prob.length} target rows · indices start at 0. All probabilities are in the JSON download.</small>
+ ${table(['Index',...names],rows)}`;
+}
+async function runTransfer(){
+ const input=$('#transferFile'),file=input?.files[0],button=$('[data-action="runTransfer"]');
+ if(!file||button.disabled)return;
+ const status=$('#studyStatus'),result=$('#studyResult'),save=$('[data-action="saveTransfer"]');
+ const limit=24*1024**2;
+ result.hidden=true;save.output=null;$('#error').hidden=true;
+ input.disabled=button.disabled=true;
+ status.textContent='Checking the input file…';
+ try{
+  if(!file.size||file.size>limit)throw Error('Choose a non-empty JSON file up to 24 MiB.');
+  const buffer=await file.arrayBuffer();
+  if(!input.isConnected)return;
+  let data;
+  try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer));}
+  catch{throw Error('Check the JSON syntax and UTF-8 encoding.');}
+  const type=studyType(data);
+  status.textContent=type==='robust'?'Comparing tracer panels…':'Estimating target probabilities…';
+  const answer=await call(type,data);
+  if(!input.isConnected)return;
+  $('#studySummary').innerHTML=studySummary(type,answer);
+  $('#studyTitle').textContent=type==='robust'?'Robust tracer panel':'Target probabilities';
+  save.output={type,answer};result.hidden=false;
+  status.textContent='Analysis complete.';
+  result.scrollIntoView({block:'nearest'});
+ }catch(err){
+  if(input.isConnected){status.textContent='';fail(err);}
+ }finally{input.disabled=button.disabled=false;}
+}
+
 function panelPage(){
  let p=project.plan,n=units(),kmax=Math.floor(n/2),a=project.assay,lock=locked();
- const h=heading('Control design  /  Specimen level','Panel design','Reserve two opposing arms and pair controls by tissue coverage.',btn('exportPanel','Export ranking','download','',!p)+btn(lock?'nav':'lock',lock?'Go to readout':'Lock & blind',lock?'next':'lock','primary',!p||p.flat,3));
+ const h=heading('Control design  /  Specimen level','Panel design','Reserve two opposing arms and pair controls by tissue coverage.',btn('transferStudy','Transfer study','layers','soft')+btn('exportPanel','Export ranking','download','',!p)+btn(lock?'nav':'lock',lock?'Go to readout':'Lock & blind',lock?'next':'lock','primary',!p||p.flat,3));
  let c=`<div class="panel-controls"><label>Selection profile<select id="mode" ${lock?'disabled':''}>${Object.entries(modes).filter(([k])=>!['reference','contrast'].includes(k)||a.reference).map(([k,v])=>choice(k,k==='probe'&&a.original?'HP-Ark2 ranks':k==='reference'&&a.original?'FDG ranks':v,k===project.mode)).join('')}</select></label><label>Pairs<input id="k" type="number" min="1" step="1" max="${Math.max(1,kmax)}" value="${p?project.k:Math.min(project.k,Math.max(1,kmax))}" ${lock?'disabled':''}></label>${btn('build','Build panel','panel','primary',lock||!kmax)}</div>
  <div class="facts">${fact('Active images',included().length)}${fact('Distinct units',n)}${fact('Pair capacity',kmax)}</div>`;
  if(p)c+=`${drawRanks(p)}<div class="between">${label('Lower · '+p.k)}<span class="chip">Reserve · ${p.n-2*p.k}</span>${label('Upper · '+p.k,'rust')}</div>
@@ -557,7 +658,7 @@ function help(){
  <li><b>Panel.</b> Choose a profile and the number of pairs. Check mask effects, tissue mismatch, boundary ties and omission sensitivity. Lock the panel and save the private project.</li>
  <li><b>Readout.</b> Send the blank sheet to the reader. Keep the assignment key separate. Import the sheet with positive measurements to compare matched arms.</li></ol>
  <div class="notice">Use Project → Check for reused images to compare pixel fingerprints across projects. Use the optional Model &amp; API control to prioritise review checks. Analysis and file export work offline. End session stops the local service.</div>
- <div class="row">${btn('sources','Methods & sources','book')}${btn('close','Back to work','next','primary')}</div>`,true);
+ <div class="row">${btn('sources','Methods & sources','book')}${btn('transferStudy','Transfer study','layers','soft')}${btn('close','Back to work','next','primary')}</div>`,true);
 }
 
 
@@ -657,6 +758,12 @@ const act=async(a,v,el)=>{
   if(!Number.isInteger(k)||k<1||k>Math.floor(units()/2))throw Error('Enter a whole number of pairs within capacity.');
   const plan=await call('plan',{...payload(),mode,k});p.mode=mode;p.k=k;changed();p.plan=plan;render();break;}
  case 'exportPanel':saveCSV('panel',[['unit','n','mean_tissue','ihc_index','rule','score','arm','pair','stability','member_sha256'],...p.plan.cases.map(c=>[c.unit,c.n,c.tissue,c.expected,p.mode,c.score,c.arm,c.pair,c.stability,c.members.join('|')])]);break;
+ case 'transferStudy':transferDialog();break;
+ case 'studySchema':download('Tianhao-'+v+'-schema.json',JSON.stringify(studySchema(v),null,2),'application/json');break;
+ case 'saveTransfer':{
+  const out=el.output;
+  if(out)download('Tianhao-'+out.type+'-result.json',JSON.stringify(out.answer,null,2),'application/json');
+  break;}
  case 'savePairs':{
   const before=panelPairs(p.plan).map(r=>[r.lower,r.upper]);
   pairSnapshot={before,mode:p.plan.mode,name:profileName(p.plan.mode),points:'0',result:null};
@@ -692,6 +799,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
  const a=el.dataset.action;if(a==='cancel'){stop=true;return;}
  if(a==='close'){close();return;}
+ if(a==='runTransfer'){runTransfer();return;}
  if(project)task(()=>act(a,el.dataset.v,el));
 });
 document.addEventListener('change',e=>{

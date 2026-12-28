@@ -1,5 +1,5 @@
 TIANHAO    /    Peptide imaging laboratory
-Windows x64    ·    Version 1.1.1
+Windows x64    ·    Version 1.2.0
 
 1. Extract the entire archive to a writable folder. Keep the _internal folder beside Tianhao.exe.
 2. Double-click Tianhao.exe. The application opens a private address on this computer in your default browser. Keep the launcher open.
@@ -16,3 +16,5 @@ Use for research. The interface supplies experimental control rankings. Clinical
 
 https://github.com/caoqianglab/Tianhao
 
+
+Open Panel > Transfer study for external batch estimation and robust four-control designs. Input formats are available in docs/transfer.md.

@@ -223,3 +223,22 @@ footer>div{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 @media(max-width:460px){.nav{gap:6px}.nav .brand{font-size:23px}.tools{gap:3px}.tools .icon{display:none}.nav nav{gap:0}.nav nav button{font-size:12px;padding:7px 3px}.tools button{padding-inline:6px}.studio .head{gap:8px}.viewer .head{padding:11px}.viewer .tabs{width:100%}.tabs button{flex:1}.head h2{font-size:22px}.pad,dialog .pad{padding:15px}.viewer .thin{padding:10px}.landing{padding:12px 12px 24px}.steps{gap:10px}.facts{gap:14px}.titleline .actions button{font-size:13px}.slide{min-height:287px}.empty h2{font-size:23px}dialog .head{padding:12px 15px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* Independent, in-memory transfer analysis */
+.study-guides{align-items:stretch}
+.study-guides section{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;padding:17px;border:1px solid var(--line);border-radius:13px;background:#f5f9f6}
+.study-guides section+section{background:#fcf7ef;border-color:#e9e0ce}
+.study-guides section+section .kicker{color:#91432f}
+.study-guides p{font-size:13px;margin-bottom:4px}
+.study-guides button{margin-top:auto}
+.study-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.study-form label{flex:1 1 270px;min-width:0}
+#transferFile{width:100%;font-size:13px;padding:6px}
+#transferFile::file-selector-button{font:inherit;cursor:pointer;border:none;border-radius:5px;padding:4px 10px;margin-right:9px;color:var(--pine);background:var(--soft)}
+#studyStatus{font-size:13px;color:var(--pine)}
+#studyStatus:empty{display:none}
+#studyResult{border-top:1px solid var(--line);padding-top:16px}
+#studySummary .facts{grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:12px}
+#studySummary .fact b{font-size:21px}
+#studySummary .scroll{overflow:auto}
+#studySummary :is(th,td){padding:8px 12px}
+@media(max-width:460px){.study-guides section{padding:12px}.study-form button{width:100%}#studySummary .facts{grid-template-columns:repeat(2,minmax(0,1fr))}#studySummary :is(th,td){padding:7px 9px}}
