@@ -1,5 +1,5 @@
 TIANHAO    /    Peptide imaging laboratory
-Windows x64    ·    Version 1.0.0
+Windows x64    ·    Version 1.1.0
 
 1. Extract the entire archive to a writable folder. Keep the _internal folder beside Tianhao.exe.
 2. Double-click Tianhao.exe. The application opens a private address on this computer in your default browser. Keep the launcher open.
@@ -9,6 +9,8 @@ Windows x64    ·    Version 1.0.0
 6. Lock and blind the selection. Save the private project, the assignment key and a separate blank sheet. Return measurements using the supplied tokens.
 7. Use Project > Save before closing. Save to an approved location. Saved files contain analysis images and can contain the unblinding key. A new tab starts a fresh workspace.
 8. End session stops the local service. The optional model review requires a separate provider and transmits an aggregate prompt after explicit confirmation.
+
+Pair continuity is available under Panel. Remember a panel, rebuild with the same pair count and compare the recommended matches. The comparison is kept in memory. Export the recommendation before leaving the project.
 
 Use for research. The interface supplies experimental control rankings. Clinical diagnosis and treatment selection require independent assessment.
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, http.server, json, secrets, threading, time, webbrowser, sys, os
 from urllib.parse import urlsplit, parse_qs
-from . import VERSION, optics, panel, review, overlap
+from . import VERSION, optics, panel, review, overlap, continuity, workflow, study
 from .optics import InputError
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +24,14 @@ def action(name,data):
         index=data['index']
         if type(index) is not int or not 1<=index<=12:raise InputError('Choose a reference image from 1 to 12.')
         return optics.analyse((panel.ASSETS/'examples'/f'field-{index:02d}.png').read_bytes())
+    if name=='study':
+        return study.compare(data['baseline'],data['updated'],data.get('allowances',[0.0]))
+    if name=='continuity':
+        return continuity.solve(data['before'],data['after'],data.get('allowance',0.0))
+    if name=='workflow':
+        return workflow.run(data)
+    if name=='compare':
+        return workflow.compare(data['baseline'],data['updated'])
     if name=='overlap':return overlap.audit(data['items'],data['catalogue'])
     if name=='profile':
         a=panel.assay(data['assay'])

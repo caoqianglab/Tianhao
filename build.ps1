@@ -24,6 +24,7 @@ try {
     }
     New-Item -ItemType Directory -Path (Join-Path $out 'docs') -Force | Out-Null
     Copy-Item -LiteralPath 'docs/methods.md' -Destination (Join-Path $out 'docs') -Force
+    Copy-Item -LiteralPath 'docs/workflow.md' -Destination (Join-Path $out 'docs') -Force
     & $Python -B methods/notices.py $out
     if ($LASTEXITCODE) { throw "Check dependency licences." }
 } finally {

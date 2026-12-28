@@ -5,6 +5,7 @@ const session=location.hash.slice(1)||sessionStorage.getItem('tianhao')||'';
 if(session)sessionStorage.setItem('tianhao',session);
 history.replaceState(null,'','/');
 const paths={
+ partners:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
  key:'M15 14a6 6 0 1 0-5-5L3 16v5h5v-3h3v-3l2-2M16 7h.2',
  folder:'M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM4 10h16',
  help:'M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 5 2.4c-1.4 1-2 1-2 2.8M12 17h.01',
@@ -43,6 +44,7 @@ $$('i[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon,i.dataset.icon==='
 let config,project,stage=0,current=0,view='tissue',alpha=.55,channel='probe',dirty=false,running=false,stop=false;
 let provider='DeepSeek',focus='controls',lastReview=null,modelSettings={},prior=null,revision=0;
 let queueScroll=0,ended=false,matchSet=null;
+let pairSnapshot=null;
 const tabs=['Specimens','Assays','Panel','Readout'],tabIcons=['layers','test','panel','chart'];
 const modes={probe:'Probe ranks',reference:'Comparator ranks',contrast:'Probe − comparator',ordinal:'Ordinal IHC'};
 const active=()=>project.items[current];
@@ -99,9 +101,10 @@ async function fresh(){
  const a=config.assay,l=config.ligand;
  return {items:[],scale:'overview',a,l,assay:await call('profile',{assay:a}),ligands:await call('ligands',{ligands:l}),mode:'probe',k:3,plan:null,key:null,signals:'',back:null,serial:0};
 }
-function resetView(){stage=current=queueScroll=0;view='tissue';channel='probe';lastReview=null;prior=null;}
+function resetView(){stage=current=queueScroll=0;view='tissue';channel='probe';lastReview=null;prior=null;pairSnapshot=null;}
 function changed(panel=true){
  if(panel){project.plan=null;project.signals='';project.back=null;}
+ if(panel&&pairSnapshot)pairSnapshot.result=null;
  lastReview=null;dirty=true;revision++;
 }
 function jump(i){
@@ -297,6 +300,74 @@ function drawRanks(p){
  });
  return `<svg viewBox="0 0 688 213" class="chart" role="img" aria-label="Specimen rank scores with selected arms">${parts}<text x="44" y="202">Lower arm</text><text x="664" y="202" text-anchor="end">Upper arm</text><text x="355" y="18" text-anchor="middle">Relative selection index</text></svg>`;
 }
+// Snapshots stay in this tab only, separate from the project and its allocation key.
+function panelPairs(plan){
+ const rows=Array.from({length:plan.k},()=>({}));
+ for(const {pair,arm,unit,tissue} of plan.cases){
+  if(!pair)continue;
+  const row=rows[pair-1];
+  row[arm]=unit;
+  row[arm==='lower'?'lo':'hi']=tissue;
+ }
+ return rows;
+}
+function profileName(mode){
+ if(project.assay.original&&mode==='probe')return 'HP-Ark2 ranks';
+ if(project.assay.original&&mode==='reference')return 'FDG ranks';
+ return modes[mode];
+}
+function continuityPage(plan){
+ const s=pairSnapshot,k=plan?.k;
+ const ready=k>=1&&k<=10&&!locked();
+ const action=s?btn('clearPairs','Clear snapshot','close','tiny'):btn('savePairs','Save snapshot','save','tiny soft',!ready);
+ const name=s?label(s.name+' · '+s.before.length+' '+(s.before.length===1?'pair':'pairs')):'';
+ let prompt='Save the current pairs in this tab. Change the profile or eligible specimens, then rebuild with the same number of pairs.';
+ if(locked())prompt='The panel is locked. Pair comparisons are available before locking.';
+ else if(s&&k!==s.before.length)prompt=`Build a panel with ${s.before.length} ${s.before.length===1?'pair':'pairs'} to compare it with this snapshot.`;
+ else if(!ready)prompt='Build a panel with 1 to 10 pairs to compare partners across selections.';
+ const compare=s&&ready&&k===s.before.length;
+ const controls=compare?`<div class="between">
+  <p class="small grow">The recommendation keeps as many original pairs as possible while limiting mean tissue mismatch to the minimum plus your allowance. Your planned blinded assignment stays unchanged.</p>
+  <div class="row pair-controls"><label>Extra mismatch (percentage points)<input id="pairAllowance" type="number" min="0" max="100" step="any" required value="${esc(s.points)}"></label>${btn('comparePairs','Compare pairs','panel','soft')}</div>
+ </div>`:`<p class="small">${prompt}</p>`;
+ const original=s?`<details class="pair-original"><summary>Snapshot pairs · lower → upper</summary><div class="row">${s.before.map(([a,b])=>label(a+' → '+b)).join('')}</div></details>`:'';
+ return `<div class="between"><div class="row"><h3>${icon('partners',19)}Pair continuity</h3>${name}</div>${action}</div>
+ ${original}${controls}<div id="pairAdvice" aria-live="polite">${compare&&s.result?pairAdvice(s):''}</div>`;
+}
+function pairAdvice(s){
+ const r=s.result,n=s.before.length;
+ const original=new Map(s.before),planned=new Map(panelPairs(project.plan).map(p=>[p.lower,p.upper]));
+ const rows=r.pairs.map(([lower,upper])=>{
+  const saved=original.get(lower),current=planned.get(lower);
+  const status=saved===upper?(current===upper?'Kept':'Restored'):saved?'Changed':'New lower';
+  return [esc(lower),esc(saved??'—'),esc(current),'<b>'+esc(upper)+'</b>',label(status,saved===upper?'':'rust')];
+ });
+ return `<div class="facts">
+  ${fact('Original pairs eligible',r.eligible+' / '+n,'Both specimens still on the same sides')}
+  ${fact('Kept in current plan',r.baseline+' / '+n,profileName(project.plan.mode))}
+  ${fact('Kept in recommendation',r.intact+' / '+n,'Original lower and upper together')}
+  ${fact('Mean tissue mismatch',pc(r.mismatch,2),'Minimum '+pc(r.minimum,2)+' · '+fmt(r.extra*100,2)+' extra points')}
+ </div>
+ ${table(['Lower','Snapshot upper','Planned upper','Recommended upper','Original pair'],rows)}
+ <div class="between"><small>Only current lower specimens are listed. The CSV contains private specimen codes.</small>${btn('pairCSV','Recommendation CSV','download','tiny')}</div>`;
+}
+async function comparePairs(){
+ const s=pairSnapshot,plan=project.plan,input=$('#pairAllowance');
+ if(!input.reportValidity())return;
+ const allowance=input.valueAsNumber/100;
+ const result=await call('continuity',{before:s.before,after:panelPairs(plan),allowance});
+ if(project.plan!==plan||s!==pairSnapshot||input.valueAsNumber/100!==allowance)return;
+ s.points=input.value;s.result=result;
+ $('#pairAdvice').innerHTML=pairAdvice(s);
+}
+function exportRecommendation(){
+ const s=pairSnapshot,plan=project.plan,after=panelPairs(plan),original=new Map(s.before);
+ const rows=s.result.pairs.map(([lower,upper])=>{
+  const current=after.find(p=>p.lower===lower),partner=after.find(p=>p.upper===upper);
+  return [s.mode,plan.mode,lower,original.get(lower),current.upper,upper,current.lo,partner.hi,+s.points/100,s.result.mismatch];
+ });
+ saveCSV('pair-recommendation',[['snapshot_rule','current_rule','lower','snapshot_upper','planned_upper','recommended_upper','lower_tissue','recommended_upper_tissue','allowance','mean_mismatch'],...rows]);
+}
 function panelPage(){
  let p=project.plan,n=units(),kmax=Math.floor(n/2),a=project.assay,lock=locked();
  const h=heading('Control design  /  Specimen level','Panel design','Reserve two opposing arms and pair controls by tissue coverage.',btn('exportPanel','Export ranking','download','',!p)+btn(lock?'nav':'lock',lock?'Go to readout':'Lock & blind',lock?'next':'lock','primary',!p||p.flat,3));
@@ -313,7 +384,8 @@ function panelPage(){
  box('Design logic','layers',`<p>Mean class votes from each specimen are multiplied by the four assay ranks. The resulting index orders the specimens for control selection.</p><p>The ordinal profile uses equally spaced weights. The paired contrast profile weights grades by the difference between probe and comparator ranks. A brown-area rule and another image model provide sensitivity checks.</p><div class="notice">Check the source of each measurement. A high design index is a selection priority, not a measured uptake value.</div>${btn('nav','Check assays','prev','',false,1)}`);
  let ledger=p?`<div class="marg">${box('Specimen ranking','file',`<p class="small">Select a code to review the corresponding image. Stability is the share of subject omissions retaining the same arm.</p>
  ${table(['Code','Images','Tissue','IHC index','Design index','Arm','Pair','Stability'],p.cases.map(r=>[btn('find',r.unit,'','link',false,r.unit),r.n,pc(r.tissue),fmt(r.expected),fmt(r.score,4),label(r.arm,r.arm==='upper'?'rust':''),r.pair||'—',pc(r.stability)]))}`)} </div>`:'';
- return h+`<div class="split">${box('Allocation','panel',c,label(sname(project.scale)))}${side}</div>${ledger}`;
+ return h+`<div class="split">${box('Allocation','panel',c,label(sname(project.scale)))}${side}</div>
+ <section class="card marg pad stack" id="continuity">${continuityPage(p)}</section>${ledger}`;
 }
 function resultsBlock(b){
  if(!b.paired)return '';
@@ -509,6 +581,7 @@ function mapCodes(){
  <div class="row">${btn('applyMap','Apply codes','check','primary')}${btn('close','Cancel')}</div>`,true);
 }
 function needUnlock(a){
+ if(locked()&&['savePairs','comparePairs','pairCSV'].includes(a))throw Error('The panel is locked.');
  if(locked()&&['code','toggle','delete','add','map','applyMap','hot','field','restoreMask','importA','defaultA','build','lock','example'].includes(a))throw Error('Release the existing allocation lock first.');
 }
 const act=async(a,v,el)=>{
@@ -584,6 +657,15 @@ const act=async(a,v,el)=>{
   if(!Number.isInteger(k)||k<1||k>Math.floor(units()/2))throw Error('Enter a whole number of pairs within capacity.');
   const plan=await call('plan',{...payload(),mode,k});p.mode=mode;p.k=k;changed();p.plan=plan;render();break;}
  case 'exportPanel':saveCSV('panel',[['unit','n','mean_tissue','ihc_index','rule','score','arm','pair','stability','member_sha256'],...p.plan.cases.map(c=>[c.unit,c.n,c.tissue,c.expected,p.mode,c.score,c.arm,c.pair,c.stability,c.members.join('|')])]);break;
+ case 'savePairs':{
+  const before=panelPairs(p.plan).map(r=>[r.lower,r.upper]);
+  pairSnapshot={before,mode:p.plan.mode,name:profileName(p.plan.mode),points:'0',result:null};
+  $('#continuity').innerHTML=continuityPage(p.plan);
+  $('#pairAllowance').focus({preventScroll:true});break;}
+ case 'clearPairs':
+  pairSnapshot=null;$('#continuity').innerHTML=continuityPage(p.plan);break;
+ case 'comparePairs':await comparePairs();break;
+ case 'pairCSV':exportRecommendation();break;
  case 'lock':{
   if(!p.plan||p.plan.flat)throw Error('Build a panel with measurable contrast first.');
   if(!confirm(`Assign ${p.plan.k*2} random tokens and lock this selection?${p.plan.boundary_tie?' A selection boundary contains ties.':''}`))return;
@@ -602,7 +684,7 @@ const act=async(a,v,el)=>{
  case 'clearSignals':if(confirm('Clear all signals while retaining the assignment?')){p.signals='';p.back=null;changed(false);render();}break;
  case 'end':
   if(confirm(dirty?'End the session and discard unsaved changes?':'Stop this local session?')){
-   await call('quit');ended=true;dirty=false;sessionStorage.removeItem('tianhao');document.body.innerHTML='<main class="empty"><h1>Session closed</h1><p>Relaunch Tianhao to begin again. This tab can be closed.</p></main>';project=null;
+   await call('quit');ended=true;dirty=false;sessionStorage.removeItem('tianhao');document.body.innerHTML='<main class="empty"><h1>Session closed</h1><p>Relaunch Tianhao to begin again. This tab can be closed.</p></main>';project=null;pairSnapshot=null;
   }break;
  }
 };
@@ -620,12 +702,18 @@ document.addEventListener('change',e=>{
  if(u.id==='focus'){focus=u.value;refreshPrompt().catch(fail);}
 });
 document.addEventListener('input',e=>{
+ if(e.target.id==='pairAllowance'&&pairSnapshot){
+  pairSnapshot.points=e.target.value;pairSnapshot.result=null;$('#pairAdvice').replaceChildren();
+ }
  if((e.target.id==='k'||e.target.id==='mode')&&project?.plan&&!locked()){
   const k=$('#k').value,m=$('#mode').value,f=e.target.id;
   changed();render();$('#k').value=k;$('#mode').value=m;$('#'+f).focus();
  }
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='unit')task(()=>act('code'));});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='unit')task(()=>act('code'));
+ if(e.key==='Enter'&&e.target.id==='pairAllowance')task(()=>act('comparePairs'));
+});
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();if(stage===0&&!dialog.open)$('#drop')?.classList.add('dropActive');}});
 document.addEventListener('dragleave',()=>$('#drop')?.classList.remove('dropActive'));
 document.addEventListener('drop',e=>{

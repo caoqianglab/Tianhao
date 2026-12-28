@@ -170,6 +170,23 @@ td button.link{overflow-wrap:anywhere;text-align:left}
 .full{width:100%}
 .sheet{padding:25px;background:#f9faf8;border:1px dashed #b7cdc0;border-radius:13px}
 .panel-controls{display:grid;grid-template-columns:minmax(130px,1fr) minmax(84px,102px) auto;align-items:end;gap:10px}
+#continuity{gap:11px;padding-block:16px}
+#continuity h3 svg{color:var(--pine)}
+#continuity p.grow{flex:1 1 340px;max-width:680px}
+.pair-original summary{font-size:12.5px}
+.pair-original .row{gap:6px}
+.pair-controls{align-items:end}
+.pair-controls label{font-size:12.5px;gap:4px}
+.pair-controls input{width:100%}
+#pairAdvice:empty{display:none}
+#pairAdvice{display:grid;gap:12px;padding-top:15px;border-top:1px solid var(--line)}
+#pairAdvice .facts{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr))}
+#pairAdvice .fact{gap:2px}
+#pairAdvice .fact b{font-size:22px}
+#pairAdvice td,#pairAdvice th{padding:8px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:106px}
+#pairAdvice th{overflow-wrap:normal}
+#pairAdvice td b{color:var(--pine)}
+@media(max-width:760px){.pair-controls{width:100%}.pair-controls label{flex:1 1 198px}.pair-controls button{flex:1 0 auto}#pairAdvice .facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
 legend{font-size:13px;padding:0 6px}
 .more{margin-top:16px}
