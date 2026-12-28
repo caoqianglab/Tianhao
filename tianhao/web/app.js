@@ -371,6 +371,14 @@ function exportRecommendation(){
 // The transfer dialog holds its input and result only while it is open.
 const transferColumns='tissue dab_mean dab_sd dab_p10 dab_p50 dab_p75 dab_p90 dab_p95 dab_p99 haem_mean haem_sd haem_p10 haem_p50 haem_p75 haem_p90 haem_p95 haem_p99 share_mean share_sd share_p10 share_p50 share_p75 share_p90 share_p95 share_p99 brown_mean brown_sd brown_p10 brown_p50 brown_p75 brown_p90 brown_p95 brown_p99 density_mean density_sd density_p10 density_p50 density_p75 density_p90 density_p95 density_p99 above_0.05 above_0.1 above_0.2 above_0.4 above_0.65 brown_area relative_dab field_dab_mean field_dab_sd field_dab_p10 field_dab_p50 field_dab_p75 field_dab_p90 field_dab_p95 field_dab_p99 field_share_mean field_share_sd field_share_p10 field_share_p50 field_share_p75 field_share_p90 field_share_p95 field_share_p99 field_brown_mean field_brown_sd field_brown_p10 field_brown_p50 field_brown_p75 field_brown_p90 field_brown_p95 field_brown_p99 field_hot field_spread dab_edge dab_edge90 haem_edge haem_edge90'.split(' ');
 function studySchema(type){
+ if(type==='device'){
+  const source=studySchema('transfer');
+  source.title='Tianhao | Labelled source for device calibration';
+  source.required=['X','y'];delete source.properties.Z;
+  source.properties.kind={const:'breast'};
+  source.properties.base.description='Optional. One probability vector per original image file in the order shown, including excluded files.';
+  return source;
+ }
  const grade={type:'integer',minimum:0,maximum:3};
  const matrix=(low,high,row)=>({type:'array',minItems:low,maxItems:high,items:row});
  const votes={...matrix(4,4,{type:'number',minimum:0,maximum:1}),description:'Four class probabilities in increasing label order. Each row must sum to one.'};
@@ -390,8 +398,128 @@ function studySchema(type){
   kind:{enum:['breast','atlas'],description:'Use breast for IHC grades or atlas for staining intensities.'}
  }};
 }
+function devicePayload(files){
+ if(!files.length||files.length>3000)throw Error('Choose 1 to 3,000 image files from a single acquisition setting.');
+ const word=n=>{const b=new ArrayBuffer(4);new DataView(b).setUint32(0,n);return b;};
+ const parts=[word(files.length)];
+ let bytes=4;
+ for(const [i,f] of Array.from(files).entries()){
+  if(!f.size||f.size>24*1024**2)throw Error('File '+i+' must contain 1 byte to 24 MiB.');
+  bytes+=4+f.size;
+  if(bytes>256*1024**2)throw Error('Choose a batch under 256 MiB, including file lengths.');
+  parts.push(word(f.size),f);
+ }
+ return new Blob(parts,{type:'application/octet-stream'});
+}
+function opticalCSV(r){
+ const row=new Map(r.indices.map((i,j)=>[i,j]));
+ const names=['raw_','corrected_'].flatMap(prefix=>r.columns.map(k=>prefix+k));
+ return [['file_index','target_index','planes','used','reason','digest',...names],
+  ...r.records.map(x=>{
+   const j=row.get(x.index);
+   return [x.index,j,x.planes,x.used,x.reason,x.digest,...(j===undefined?names.map(()=>''):[...r.raw[j],...r.corrected[j]])];
+  })];
+}
+function calibrationSummary(r,files){
+ const row=new Map(r.indices.map((i,j)=>[i,j]));
+ const preview=r.records.map(x=>[x.index,esc(files[x.index].name),row.get(x.index)??'—',esc(x.used)+' / '+x.planes,esc(x.reason||'Included')]);
+ const warnings=r.warnings.map(s=>'<div class="err">'+esc(s)+'</div>').join('');
+ return `<div class="facts">${fact('Applied order',r.order,r.mode==='raw'?'As stored':r.mode==='auto'?'Automatic':'Manual')}
+ ${fact('Channel vote',pc(r.confidence),'Evidence strength')}${fact('Optical density',fmt(r.gain,3)+' ×','Applied gain')}
+ ${fact('Retained',r.indices.length+' / '+files.length,'Target files')}</div>
+ <small>Median vote ${fmt(r.score,3)} · agreement ${pc(r.agreement)} · density ${fmt(r.density,3)} · chromatic IQR ${fmt(r.chromaIQR,3)}. Verify the order on a known control.</small>
+ ${warnings}<small>Indices begin at zero. The browser keeps the file names here. Matching exports use indices and pixel digests.</small>
+ ${table(['File','Local name','Target','Used / total planes','Status'],preview)}`;
+}
+function deviceDialog(){
+ modal('Device calibration',`<div class="device stack">
+ <div class="between"><div class="kicker">01 · Incoming images</div>${btn('transferStudy','Transfer study','layers','tiny')}</div>
+ <p>Select one breast HER2 acquisition batch. Use one de-identified file per observation. TIFF planes are evaluated together. Separate different scanners or channel conventions.</p>
+ <div class="study-form">
+ <label>Target images<input id="deviceFiles" type="file" multiple accept=".png,.jpg,.jpeg,.tif,.tiff"></label>
+ <label class="mode">Channel handling<select id="deviceMode">
+ <option value="auto">Auto · detect &amp; correct</option><option value="rgb">RGB · adjust density</option>
+ <option value="bgr">BGR · swap &amp; adjust</option><option value="raw">Raw · as stored</option></select></label>
+ <button class="primary" id="calibrate" disabled>Calibrate batch</button></div>
+ <small>Up to 24 MiB per file and 256 MiB per batch · 16 planes per TIFF · local processing</small>
+ <div id="deviceStatus" role="status"></div>
+ <section id="deviceResult" class="stack" hidden>
+ <div class="between"><h3>Calibration report</h3><div class="row">
+ <button class="soft" id="deviceJSON">Report JSON</button><button class="soft" id="deviceCSV">Optical CSV</button></div></div>
+ <div id="deviceSummary" class="stack"></div>
+ <div class="kicker">02 · Four-grade transfer</div>
+ <p>Use the corrected target rows with a labelled source. Supply <code>X</code> and <code>y</code> in transfer schema order. Optional fields are <code>domain</code>, <code>kind</code> (breast) and <code>base</code> (one probability vector per input file in the order above).</p>
+ <div class="study-form">
+ <label>Source JSON<input id="deviceSource" type="file" accept=".json,application/json"></label>
+ ${btn('studySchema','Source schema','download','tiny',false,'device')}
+ <button class="primary" id="deviceTransfer" disabled>Run transfer</button></div>
+ <small>Omit Z from this file. The combined study must fit within 24 MiB.</small>
+ <div id="deviceTransferStatus" role="status"></div>
+ <div id="studyResult" class="stack" hidden><div class="between"><h3>Target probabilities</h3>${btn('saveTransfer','Result JSON','download','soft')}</div>
+ <div id="studySummary" class="stack"></div></div>
+ </section></div>`,true);
+ const files=$('#deviceFiles'),mode=$('#deviceMode'),calibrate=$('#calibrate'),status=$('#deviceStatus');
+ const source=$('#deviceSource'),run=$('#deviceTransfer'),transferStatus=$('#deviceTransferStatus');
+ const results=$('#deviceResult'),summary=$('#deviceSummary'),save=$('[data-action="saveTransfer"]');
+ let report;
+ function clearTransfer(){
+  $('#error').hidden=$('#studyResult').hidden=true;save.output=null;
+  $('#studySummary').replaceChildren();transferStatus.textContent='';
+  run.disabled=!source.files.length;
+ }
+ function reset(){
+  report=null;source.value='';clearTransfer();summary.replaceChildren();results.hidden=true;
+  calibrate.disabled=!files.files.length;
+  status.textContent=calibrate.disabled?'':files.files.length+' files selected. Ready to calibrate.';
+ }
+ files.onchange=mode.onchange=reset;source.onchange=clearTransfer;
+ $('#deviceJSON').onclick=()=>download('Tianhao-calibration.json',JSON.stringify(report),'application/json');
+ $('#deviceCSV').onclick=()=>saveCSV('optical',opticalCSV(report));
+ calibrate.onclick=async()=>{
+  reset();files.disabled=mode.disabled=calibrate.disabled=true;
+  status.textContent='Evaluating image planes and channel order…';
+  try{
+   const result=await call('device?mode='+mode.value,devicePayload(files.files),true);
+   if(!files.isConnected)return;
+   summary.innerHTML=calibrationSummary(result,files.files);report=result;
+   results.hidden=false;status.textContent='Calibration complete. Export before closing.';
+   results.scrollIntoView({block:'nearest'});
+  }catch(e){if(files.isConnected){status.textContent='';fail(e);}}
+  finally{files.disabled=mode.disabled=calibrate.disabled=false;}
+ };
+ run.onclick=async()=>{
+  clearTransfer();files.disabled=mode.disabled=calibrate.disabled=source.disabled=run.disabled=true;
+  transferStatus.textContent='Estimating grade probabilities…';
+  try{
+   const file=source.files[0],limit=24*1024**2;
+   if(!file?.size||file.size>limit)throw Error('Choose a non-empty JSON file up to 24 MiB.');
+   const buffer=await file.arrayBuffer();if(!source.isConnected)return;
+   let data;
+   try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer));}
+   catch{throw Error('Check the JSON syntax and UTF-8 encoding.');}
+   if(!data||typeof data!=='object'||Array.isArray(data)||'Z' in data||('kind' in data&&data.kind!=='breast'))
+    throw Error('Use a breast source JSON file without Z. The batch supplies all target rows.');
+   data.kind='breast';data.Z=report.corrected;studyType(data);
+   if(data.base!==undefined){
+    if(!Array.isArray(data.base)||data.base.length!==report.records.length)throw Error('Supply one base row per original file.');
+    if(data.base.some(p=>!Array.isArray(p)||p.length!==4||p.some(x=>!Number.isFinite(x)||x<0)||Math.abs(p.reduce((a,b)=>a+b,0)-1)>1e-6))
+     throw Error('Provide four nonnegative probabilities summing to one for every input file.');
+    data.base=report.indices.map(i=>data.base[i]);
+   }
+   if(new Blob([JSON.stringify(data)]).size>limit)throw Error('The combined transfer exceeds 24 MiB.');
+   const answer=await call('transfer',data);
+   if(!source.isConnected)return;
+   $('#studySummary').innerHTML=studySummary('transfer',answer);
+   save.output={type:'transfer',answer:{...answer,calibration:report}};
+   $('#studyResult').hidden=false;transferStatus.textContent='Transfer complete. Predictions CSV includes original file indices.';
+   $('#studyResult').scrollIntoView({block:'nearest'});
+  }catch(e){if(source.isConnected){transferStatus.textContent='';fail(e);}}
+  finally{files.disabled=mode.disabled=calibrate.disabled=source.disabled=run.disabled=false;}
+ };
+}
 function transferDialog(){
  modal('Transfer study',`<p>Choose an analysis by loading one JSON file. Calculations run on this computer, separately from the current panel. Download the result before closing.</p>
+ <div class="between"><strong>Start from target images</strong>${btn('deviceStudy','Device calibration','layers','soft')}</div>
  <div class="duo study-guides">
  <section><div class="kicker">Optical transfer</div><h3>Estimate class probabilities</h3>
  <p>Supply labelled <code>X</code> and <code>y</code>, unlabelled <code>Z</code> and a <code>kind</code> of breast or atlas. Each optical row uses 78 measurements in schema order.</p>
@@ -776,11 +904,16 @@ const act=async(a,v,el)=>{
   if(!Number.isInteger(k)||k<1||k>Math.floor(units()/2))throw Error('Enter a whole number of pairs within capacity.');
   const plan=await call('plan',{...payload(),mode,k});p.mode=mode;p.k=k;changed();p.plan=plan;render();break;}
  case 'exportPanel':saveCSV('panel',[['unit','n','mean_tissue','ihc_index','rule','score','arm','pair','stability','member_sha256'],...p.plan.cases.map(c=>[c.unit,c.n,c.tissue,c.expected,p.mode,c.score,c.arm,c.pair,c.stability,c.members.join('|')])]);break;
+ case 'deviceStudy':deviceDialog();break;
  case 'transferStudy':transferDialog();break;
  case 'studySchema':download('Tianhao-'+v+'-schema.json',JSON.stringify(studySchema(v),null,2),'application/json');break;
  case 'saveTransferCSV':{
   const out=$('[data-action="saveTransfer"]').output;
-  if(out?.type==='transfer')saveCSV('transfer-predictions',transferCSV(out.answer));
+  if(out?.type==='transfer'){
+   const rows=transferCSV(out.answer),report=out.answer.calibration;
+   if(report)rows.forEach((row,i)=>row.push(i?report.indices[i-1]:'file_index'));
+   saveCSV('transfer-predictions',rows);
+  }
   break;}
  case 'saveTransfer':{
   const out=el.output;

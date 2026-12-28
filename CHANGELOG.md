@@ -1,5 +1,11 @@
 # Tianhao release history
 
+## 1.5.0 · Device calibration
+
+- Estimate channel order from a single acquisition batch. Compare automatic calibration against forced RGB, forced BGR or stored values. Inspect the evidence, applied optical density gain and warnings.
+- Read a multi-plane RGB TIFF as one observation. Average the eligible planes and preserve each plane's quality record. Compare 78 measurements before and after correction on a common row set.
+- Run breast grade transfer directly on the retained optical measurements. The JSON result includes calibration details. The prediction table maps estimates to the original input order.
+
 ## 1.4.0 · Four-grade transfer
 
 - Transfer study uses separate boundaries between 0 and 1+, 1+ and 2+, and 2+ and 3+. These boundaries give the intermediate grade its own interval. Small batches and incomplete source scales retain the 1.3.0 estimate.

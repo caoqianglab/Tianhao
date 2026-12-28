@@ -232,13 +232,22 @@ footer>div{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .study-guides button{margin-top:auto}
 .study-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .study-form label{flex:1 1 270px;min-width:0}
-#transferFile{width:100%;font-size:13px;padding:6px}
-#transferFile::file-selector-button{font:inherit;cursor:pointer;border:none;border-radius:5px;padding:4px 10px;margin-right:9px;color:var(--pine);background:var(--soft)}
+:is(#transferFile,#deviceSource,#deviceFiles){width:100%;font-size:13px;padding:6px}
+:is(#transferFile,#deviceSource,#deviceFiles)::file-selector-button{font:inherit;cursor:pointer;border:none;border-radius:5px;padding:4px 10px;margin-right:9px;color:var(--pine);background:var(--soft)}
 #studyStatus{font-size:13px;color:var(--pine)}
 #studyStatus:empty{display:none}
 #studyResult{border-top:1px solid var(--line);padding-top:16px}
-#studySummary .facts{grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:12px}
-#studySummary .fact b{font-size:21px}
-#studySummary .scroll{overflow:auto}
-#studySummary :is(th,td){padding:8px 12px}
-@media(max-width:460px){.study-guides section{padding:12px}.study-form button{width:100%}#studySummary .facts{grid-template-columns:repeat(2,minmax(0,1fr))}#studySummary :is(th,td){padding:7px 9px}}
+:is(#studySummary,#deviceSummary) .facts{grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:12px}
+:is(#studySummary,#deviceSummary) .fact b{font-size:21px}
+:is(#studySummary,#deviceSummary) .scroll{overflow:auto}
+:is(#studySummary,#deviceSummary) :is(th,td){padding:8px 12px}
+@media(max-width:460px){.study-guides section{padding:12px}.study-form button{width:100%}:is(#studySummary,#deviceSummary) .facts{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#studySummary,#deviceSummary) :is(th,td){padding:7px 9px}}
+
+.device .study-form .mode{flex:1 1 175px}
+.device .mode select{width:100%}
+.device [role=status]{font-size:13px;color:var(--pine)}
+.device [role=status]:empty{display:none}
+#deviceSummary .scroll{max-height:225px}
+#deviceSummary td:nth-child(2){max-width:21em;overflow-wrap:anywhere;white-space:normal}
+#deviceResult,.device .stack{min-width:0}
+#deviceResult{border-top:1px solid var(--line);padding-top:15px}

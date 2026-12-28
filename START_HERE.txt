@@ -1,5 +1,5 @@
 TIANHAO    /    Peptide imaging laboratory
-Windows x64    ·    Version 1.4.0
+Windows x64    ·    Version 1.5.0
 
 1. Extract the entire archive to a writable folder. Keep the _internal folder beside Tianhao.exe.
 2. Double-click Tianhao.exe. The application opens a private address on this computer in your default browser. Keep the launcher open.
@@ -18,3 +18,5 @@ https://github.com/caoqianglab/Tianhao
 
 
 Open Panel > Transfer study for external batch estimation and robust four-control designs. Choose Predictions CSV for the complete list of grade probabilities, leading categories and the 2+ margin. Input formats and interpretation are in docs/transfer.md.
+
+For a new image batch, open Panel > Transfer study > Device calibration. Choose images from one acquisition setting. Inspect the order, gain and retained rows. Save Report JSON or Optical CSV before closing. To estimate HER2 grades, supply a source JSON with X and y. The application fills Z from the retained image rows.

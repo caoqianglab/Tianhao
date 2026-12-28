@@ -1,5 +1,11 @@
 # Release verification
 
+## Device calibration in 1.5.0
+
+The upload regression combines five bundled fields in one RGB TIFF, inserts a blank image, then supplies a single PNG. It checks that automatic, forced RGB, forced BGR and raw processing match direct Python calls. The retained indices are 0 and 2. The tests also cover truncated transfers, invalid modes, empty files and trailing bytes. To repeat the check from the repository root, run `python -m unittest discover -s tests -p test_device_upload.py`.
+
+## Original release
+
 Tianhao 1.0.0 was checked at three boundaries. The tests concern computation and software behaviour. The twelve bundled ADEL images are development examples and are not an evaluation set.
 
 | Check | Reference | Result |

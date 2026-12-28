@@ -11,6 +11,38 @@
 
 The study runs locally and leaves the current panel and its blind key unchanged. Keep a separate row map linking de-identified specimens to their matrix positions. The row map is particularly useful when reserving a subset of a larger batch.
 
+## Calibrate incoming images
+
+Open **Panel → Transfer study → Device calibration**. This route starts with breast H–DAB images from a single acquisition setting. Choose the batch, mode and observation unit before examining any target grades. Keep files from different devices or channel conventions separate. When changing equipment, check the result against a control slide with known colour order.
+
+1. Select one de-identified file per observation. A single PNG or JPEG supplies one field. For a matched stack, use one TIFF with up to 16 equal-sized RGB planes. Each plane must be at least 64 pixels on each side, at most 32 megapixels, with aspect ratio up to 10:1. Each stack can contain up to 64 megapixels altogether. The desktop accepts up to 3,000 files and 6,500 planes, with limits of 24 MiB per file and 256 MiB including framing per batch.
+2. Choose a channel mode and select **Calibrate batch**. The application displays the applied order, strength of the colour evidence, optical density gain and number of retained files. Inspect flags and reconcile the displayed file order with the local study key. An image that fails to decode stops the import. A valid image without eligible tissue remains in the report with its reason for exclusion.
+3. Save **Report JSON** for per-plane checks, pixel digests and both optical matrices. **Optical CSV** carries one row per original file with raw and corrected columns. File names stay in the browser. Keep the mapping separately. File and target indices start at zero. Plane numbers start at one.
+4. For grade estimation download **Source schema** and then choose a **Source JSON** containing `X`, `y` and optional `domain`, using the definitions below. Omit `Z` because the retained corrected measurements supply it. The optional `kind` is `"breast"`. If you include `base`, supply one vector per original file in the displayed order. Tianhao selects the same retained indices from both matrices.
+5. Select **Run transfer**. The JSON result contains the full calibration report alongside the grade probabilities. The last column of **Predictions CSV** gives the original file index for every estimate. Save these results before closing the dialog or changing the images or mode. The current panel and blind key remain unchanged.
+
+| Mode | Channel handling | Optical density |
+|---|---|---|
+| Auto | Use the batch vote. Preserve stored order with ambiguous evidence. | Adjust when both channel evidence and stain variation support correction. |
+| RGB | Keep the decoded channels in order. | Apply the density rule. |
+| BGR | Exchange red and blue. | Apply the density rule. |
+| Raw | Keep the decoded channels in order. | Use unit gain. |
+
+**Reading the vote.** For each eligible tissue pixel, let r, g and b denote channel optical densities divided by their sum. The pixel vote is `((g−b)² − (g−r)²) / (0.02 + (g−b)² + (g−r)²)`. The score averages over tissue and then over eligible planes, giving each observation one vote. The sign of the batch median determines the proposed order. Auto requires at least four eligible files, absolute median score of at least 0.04 and agreement of at least 60%. The displayed strength combines sample count, score magnitude and agreement. It describes the optical evidence for the vote. It cannot quantify the chance of a correct HER2 grade.
+
+**Reading the gain.** Shallow stain density and sufficient between-file variation in chromaticity can raise the optical density gain up to threefold. The density level is the batch median of file-level means of the 95th percentile of total optical density. Chromatic variation is the interquartile range of file-level mean b−r. The adjustment operates on reduced analysis pixels. It leaves the original files untouched. Quality eligibility is established once on stored pixels. If an adjusted plane loses usable tissue, its original measurement is retained and flagged. The matrices `raw` and `corrected` therefore share the exact same row and plane selection.
+
+For Python analyses, pass an ordered collection of encoded files, or arrays of unsigned 8-bit pixels with dimensions `height × width × 3` or `planes × height × width × 3`. The following function returns the complete calibration record and the corresponding transfer estimates. For calibration alone, call `device.prepare(images, mode="auto")`.
+
+```python
+from pathlib import Path
+from tianhao import device
+
+def calibrated_transfer(paths, X, y, domain=None, base=None):
+    images = [Path(path).read_bytes() for path in paths]
+    return device.analyse(X, y, images, base=base, domain=domain, mode="auto")
+```
+
 ## Define the labelled source and the target batch
 
 Choose the label scale before preparing the matrices.
@@ -146,7 +178,7 @@ The arrays `lower` and `upper` each contain two **zero-based indices into the su
 
 ## How the estimates are obtained
 
-In version 1.4.0, `transport.analyse` runs `transport.generalize(X, y, Z, domain)` before the optional equal-weight blend. The estimator uses the arrays supplied at run time. Preserve the target batch and its ordering when comparing versions.
+Since version 1.4.0, `transport.analyse` runs `transport.generalize(X, y, Z, domain)` before the optional equal-weight blend. The estimator uses the arrays supplied at run time. Preserve the target batch and its ordering when comparing versions.
 
 ```python
 inputs = [study[key] for key in ("X", "y", "Z", "domain")]
@@ -209,7 +241,9 @@ For each profile, a specimen's score is the probability-weighted mean of the fou
 
 The scalar `regret` is the largest predicted loss. The vector `regrets` lists losses in ascending omitted subject code order, each probe result followed by the paired contrast. These quantities describe the stability of a design under alternative grade weights. Measuring peptide uptake in the selected specimens requires separate observations.
 
-## Local JSON endpoints
+## Local endpoints
+
+The image batch travels to `POST /api/device?mode=auto` as a binary stream. A four-byte unsigned big-endian integer gives the file count. Each file begins with a four-byte length in the same encoding, followed by the encoded image. The other channel modes use `rgb`, `bgr` and `raw`. The route requires the same local session header as the JSON endpoints.
 
 The desktop dialog sends the study object to `POST /api/transfer` and the panel object to `POST /api/robust` on the running local service. Both accept `application/json` and return the same result objects shown above. The request limits are 24 MiB and 4 MiB, respectively. The desktop client supplies the active session header. Use the Python functions for offline scripts.
 

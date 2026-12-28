@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, http.server, json, secrets, threading, time, webbrowser, sys, os
 from urllib.parse import urlsplit, parse_qs
-from . import VERSION, optics, panel, review, overlap, continuity, workflow, study, robust, transport
+from . import VERSION, optics, panel, review, overlap, continuity, workflow, study, robust, transport, device
 from .optics import InputError
 from functools import lru_cache
 from pathlib import Path
@@ -15,6 +15,46 @@ STOCK={'assay':'ark2.csv','ligand':'ligands.csv'}
 @lru_cache(maxsize=4)
 def stock(name):
     return (panel.ASSETS/STOCK[name]).read_text(encoding='utf8')
+
+class _DeviceBatch:
+    """Read one image at a time from a length-prefixed, filename-free upload."""
+    def __init__(self, stream, size):
+        self.stream, self.left = stream, size
+        self.count = self._integer()
+        if not 1 <= self.count <= 3000:
+            raise InputError("Choose 1 to 3,000 image files.")
+
+    def _take(self, n):
+        if n > self.left:
+            raise InputError("Invalid batch length.")
+        block = self.stream.read(n)
+        if len(block) != n:
+            raise InputError("Incomplete batch upload.")
+        self.left -= n
+        return block
+
+    def _integer(self):
+        return int.from_bytes(self._take(4), 'big')
+
+    def __len__(self):
+        return self.count
+
+    def __iter__(self):
+        for index in range(self.count):
+            n = self._integer()
+            if not 1 <= n <= 24 * 1024**2:
+                raise InputError(f"File {index} must contain 1 byte to 24 MiB.")
+            yield self._take(n)
+        if self.left:
+            raise InputError("Unexpected data at the end of the batch.")
+
+
+def prepare_batch(stream, size, query):
+    args = parse_qs(query, max_num_fields=1, keep_blank_values=True)
+    if set(args) != {'mode'} or args['mode'][0] not in ('auto', 'rgb', 'bgr', 'raw'):
+        raise InputError("Choose Auto, RGB, BGR or Raw.")
+    return device.prepare(_DeviceBatch(stream, size), mode=args['mode'][0])
+
 
 def action(name,data):
     if name=='transfer':
@@ -122,12 +162,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             name=target.path[5:]
             size=int(self.headers['Content-Length'])
             image=name=='image'
-            limit=24*1024**2 if image or name=='transfer' else 4*1024**2
+            batch=name=='device'
+            limit=256*1024**2 if batch else 24*1024**2 if image or name=='transfer' else 4*1024**2
             if not 0<=size<=limit:return self.send(413,dict(error='The input exceeds the allowed size.'))
-            if self.headers.get_content_type()!=('application/octet-stream' if image else 'application/json'):
+            if self.headers.get_content_type()!=('application/octet-stream' if image or batch else 'application/json'):
                 return self.send(415,dict(error='Incorrect request format.'))
             if not self.server.work.acquire(timeout=1):return self.send(429,dict(error='Busy. Retry shortly.'))
             try:
+                if batch:
+                    self.server.last=time.monotonic()
+                    return self.send(200,prepare_batch(self.rfile,size,target.query))
                 content=self.rfile.read(size)
                 if len(content)!=size:raise InputError('Incomplete upload. Try the input again.')
                 self.server.last=time.monotonic()
