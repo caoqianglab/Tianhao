@@ -1,5 +1,5 @@
 TIANHAO    /    Peptide imaging laboratory
-Windows x64    ·    Version 1.2.0
+Windows x64    ·    Version 1.3.0
 
 1. Extract the entire archive to a writable folder. Keep the _internal folder beside Tianhao.exe.
 2. Double-click Tianhao.exe. The application opens a private address on this computer in your default browser. Keep the launcher open.

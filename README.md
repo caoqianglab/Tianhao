@@ -2,7 +2,7 @@
 
 **Digital pathology for HER2 peptide imaging**
 
-[Download Windows x64](https://github.com/caoqianglab/Tianhao/releases/download/v1.2.0/Tianhao-1.2.0-Windows-x64.zip) · [Source archive](https://github.com/caoqianglab/Tianhao/releases/download/v1.2.0/Tianhao-1.2.0-Source.zip) · [Checksums](https://github.com/caoqianglab/Tianhao/releases/download/v1.2.0/SHA256SUMS.txt) · [Methods](docs/methods.md) · [Data credits](DATA_NOTICE.md)
+[Download Windows x64](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Windows-x64.zip) · [Source archive](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Source.zip) · [Checksums](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/SHA256SUMS.txt) · [Methods](docs/methods.md) · [Data credits](DATA_NOTICE.md)
 
 A peptide imaging study with room for twenty tissue controls must decide which twenty to reserve. Apparent staining intensity offers a starting point. The decision also depends on how the probe behaves across expression levels, whether several fields represent the same specimen and how much the selection changes when a small reference series loses one observation.
 
@@ -18,7 +18,7 @@ For breast HER2 grades, the same dialogue also evaluates a fixed panel of two lo
 
 ## Start on Windows
 
-1. Download the [Windows ZIP](https://github.com/caoqianglab/Tianhao/releases/download/v1.2.0/Tianhao-1.2.0-Windows-x64.zip). Extract the entire folder.
+1. Download the [Windows ZIP](https://github.com/caoqianglab/Tianhao/releases/download/v1.3.0/Tianhao-1.3.0-Windows-x64.zip). Extract the entire folder.
 2. Double-click **Tianhao.exe**. Keep the launcher open while working in the browser. No Python installation or account is required.
 3. Choose **Open reference set** to explore twelve development images. Choose **Project → New project** to begin a separate study.
 4. Save the private project before closing. Use **End session** to stop the local service.

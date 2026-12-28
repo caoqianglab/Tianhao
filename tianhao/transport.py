@@ -103,6 +103,108 @@ def estimate(X, y, Z, domain=None):
     return source, relative, .4*source + .6*relative
 
 
+# A feature group has one vote, even when it contains several correlated tails.
+_VIEWS = (
+    (1, 2, 5, 6, 7, 8),               # DAB optical density
+    (41, 42, 43, 44, 45, 46, 72),     # extent and hot fraction
+    (48, 49, 52, 53, 54, 55),        # regional burden
+    (74, 75, 73),                     # boundary and spatial variation
+    (25, 29, 30, 31, 32, 64, 69, 70), # colour contrast
+    (17, 21, 22, 23, 47, 56, 60, 61) # DAB share
+)
+
+
+def _channels(a, b, labels, groups):
+    """Select measures separating categories consistently across sources."""
+    strength, effects = [], []
+    for g in np.unique(groups):
+        ix = groups == g
+        if ix.sum() < 8:
+            continue
+        v, h = a[ix], labels[ix]
+        counts = h.sum(0)
+        local = (h.T @ v) / np.maximum(counts[:, None], 1.)
+        effect = (local - v.mean(0)) * np.sqrt(counts[:, None])
+        effects.append(effect / np.maximum(np.linalg.norm(effect, axis=0), 1e-12))
+        between = np.sum(effect**2, axis=0)
+        total = np.sum((v - v.mean(0))**2, axis=0)
+        strength.append(between / (total + .25))
+    if not strength:
+        return None
+    # Shrink a strong source-specific association towards the weaker domains.
+    stable = np.maximum(0., np.mean(strength, axis=0) - .5*np.std(strength, axis=0))
+    agreement = np.linalg.norm(np.mean(effects, axis=0), axis=0)
+    stable *= agreement
+    weights = np.zeros(78)
+    for view in _VIEWS:
+        j = list(view)
+        w = stable[j]**2
+        weights[j] = w * stable[j].max() / max(w.sum(), 1e-12)
+    if weights.sum() < 1e-8:
+        return None
+    weights /= weights.sum()
+    return a @ weights, b @ weights, weights
+
+
+def _smooth(u, v, labels, groups, bandwidth):
+    """Equalise the total mass of well represented sources."""
+    _, code, size = np.unique(groups, return_inverse=True, return_counts=True)
+    mass = 1. / np.maximum(12., size[code])
+    mass /= mass.mean()
+    prior = (mass @ labels) / mass.sum()
+    out = []
+    for i in range(0, len(v), 256):
+        weights = np.exp(-.5*((v[i:i+256, None] - u) / bandwidth)**2) * mass
+        out.append((weights @ labels + prior) / (weights.sum(axis=1, keepdims=True) + 1.))
+    return np.vstack(out)
+
+
+def generalize(X, y, Z, domain=None):
+    """Source and batch ranks, source-stable stain channels and local voting.
+
+    Domain codes refer to labelled sources. Incoming specimens form a single
+    unlabelled batch. No source data or fitted weights persist between calls.
+    """
+    source, relative, previous = estimate(X, y, Z, domain)
+    if len(Z) < 4:
+        return source
+    x = np.asarray(X, float)
+    z = np.asarray(Z, float)
+    labels = np.eye(4)[np.asarray(y, dtype=int)]
+    groups = np.zeros(len(x), int) if domain is None else np.asarray(domain, int)
+    a = _ranks(x, x)
+    b = _ranks(z, z)
+    for g in np.unique(groups):
+        ix = groups == g
+        if ix.sum() >= 4:
+            a[ix] = _ranks(x[ix], x[ix])
+    channels = _channels(a, b, labels, groups)
+    if channels is None:
+        return previous
+    u, v, w = channels
+    curve = _smooth(u, v, labels, groups, .055)
+    # Neighbours must agree on stain extent and local structure.
+    weighted = np.sqrt(w * x.shape[1])
+    morphology = _kernel(a * weighted, b * weighted, labels)
+    p = .15 * source + .15 * relative + .35 * curve + .35 * morphology
+    # A narrow absolute range should not be stretched into all four grades.
+    raw = _ranks(x, x) @ w
+    incoming = _ranks(z, x) @ w
+    span = np.std(incoming) / max(np.std(raw), 1.e-8)
+    overlap = np.clip(1. - 2. * abs(incoming.mean() - raw.mean()), 0., 1.)
+    compression = float(np.clip(1. - span, 0., .7) * overlap)
+    if compression > 0.:
+        anchor = _smooth(raw, incoming, labels, groups, .05)
+        # Temper category support by overlap with the training distribution.
+        support = (anchor.mean(0) + .01) / (labels.mean(0) + .01)
+        p *= support ** (2. * compression)
+        p /= p.sum(axis=1, keepdims=True)
+        p = (1. - compression) * p + compression * source
+    p[:, labels.sum(axis=0) == 0] = 0.
+    return p / p.sum(axis=1, keepdims=True)
+
+
+
 def combine(base, native):
     """Combine a frozen external prediction with a batch estimate."""
     q = _matrix(native, (1, 3000), 4, 'native')
@@ -117,7 +219,7 @@ def analyse(X, y, Z, base=None, domain=None, kind="breast"):
     """Fit a labelled source and return one vector per unlabelled target."""
     if kind not in ("breast", "atlas"):
         raise InputError("Choose breast grades or atlas intensity.")
-    _, _, p = estimate(X, y, Z, domain)
+    p = generalize(X, y, Z, domain)
     if base is not None:
         p = combine(base, p)
     return dict(prob=p.tolist(), source=len(X), target=len(Z), kind=kind)

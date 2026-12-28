@@ -437,6 +437,7 @@ function studySummary(type,a){
  const names=a.kind==='atlas'?['Negative','Weak','Moderate','Strong']:['0','1+','2+','3+'];
  const rows=a.prob.slice(0,8).map((p,i)=>[i,...p.map(n=>pc(n,2))]);
  return `<div class="facts">${fact('Source rows',a.source)}${fact('Target rows',a.target)}${fact('Label scale',a.kind==='atlas'?'Intensity':'IHC grade')}</div>
+ <small><strong>Multi-domain optical consensus</strong></small>
  <small>First ${rows.length} of ${a.prob.length} target rows · indices start at 0. All probabilities are in the JSON download.</small>
  ${table(['Index',...names],rows)}`;
 }

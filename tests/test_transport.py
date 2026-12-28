@@ -51,7 +51,7 @@ class TransferTests(unittest.TestCase):
         self.assertGreater(float(np.max(abs(pooled[1] - relative))), 1e-4)
         base = np.eye(4)[np.arange(len(z)) % 4]
         combined = transport.analyse(x, y, z, base=base, domain=groups, kind="atlas")
-        np.testing.assert_allclose(combined["prob"], (native + base) / 2)
+        np.testing.assert_allclose(combined["prob"], (transport.generalize(x, y, z, groups) + base) / 2)
         self.assertEqual((combined["source"], combined["target"], combined["kind"]),
                          (len(x), len(z), "atlas"))
         for a, b in zip(saved, (x, y, z, groups)):

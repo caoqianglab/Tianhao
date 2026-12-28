@@ -138,6 +138,20 @@ The arrays `lower` and `upper` each contain two **zero-based indices into the su
 
 ## How the estimates are obtained
 
+In version 1.3.0, `transport.analyse` runs `transport.generalize(X, y, Z, domain)` before the optional equal-weight blend. The estimator uses only the arrays supplied at run time. To compare it with the previous release on the same observations, use `transport.estimate(X, y, Z, domain)[2]`.
+
+### Multi-domain optical consensus
+
+The estimator ranks each measurement inside its own source and the incoming batch. Within each source with at least eight observations it computes the fraction of variability explained by category, with 0.25 added to the variance denominator. It subtracts half the between-source standard deviation from the mean association, truncates at zero and reduces the weight when category effects disagree in direction. Six groups describe optical density, extent, regional burden, boundaries, colour contrast and stain share. Within each group, squared associations distribute the weight of its strongest measure. The weights are normalised across groups.
+
+A Gaussian smoother (bandwidth 0.055) predicts grades along this stain index. Each training observation receives weight inversely proportional to the size of its source, with a lower size bound of 12. A second kernel models the spatial and stain features jointly after weighting their ranks. Both predictors receive 35% weight. The source-scale and batch estimates described below each receive 15%.
+
+A batch covering a narrow interval of the original stain range may lack entire grades. Let c equal one minus the ratio of incoming to training standard deviations on the pooled stain scale, clipped to [0, 0.7] and multiplied by one minus twice the absolute mean difference, clipped to [0, 1]. On this scale a second smoother (bandwidth 0.05) estimates the mean support for each category. Probabilities are multiplied by the support-to-training-frequency ratio raised to 2c, with 0.01 added to numerator and denominator. After normalisation the estimator gives the original source-scale estimate weight c. Categories absent from training receive zero mass. Batches with fewer than four rows use the source scale. When there is no informative channel the previous estimator supplies the prediction.
+
+The input unit should match the reference grade. If several fields share one slide label, aggregate measurements using the slide index before transfer. Keep fields separate for local references. Choose the batch before analysis. Population enrichment can alter empirical ranks.
+
+### Reference estimators retained from version 1.2.0
+
 The source calculation expresses each column as a relative midrank against the labelled source. The second calculation ranks the target within its own batch and the source within each supplied domain containing at least four rows. Smaller source domains keep the pooled source ranks. Without domain codes, all source rows form one group.
 
 Both calculations fit regularised kernel regression to centred category indicators. The distance averages two mean squared distances, one over all 78 columns and one over a chromogen-sensitive subset. The kernel averages `exp(−2d)` and `exp(−10d)` for distance `d`, with 0.15 added to the training diagonal. The fitted values are projected onto the probability simplex.
