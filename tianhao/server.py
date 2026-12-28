@@ -24,6 +24,8 @@ def action(name,data):
         index=data['index']
         if type(index) is not int or not 1<=index<=12:raise InputError('Choose a reference image from 1 to 12.')
         return optics.analyse((panel.ASSETS/'examples'/f'field-{index:02d}.png').read_bytes())
+    if name=='retained':
+        return study.analyse(data['baseline'],data['updated'],data.get('allowances',[0.0]))
     if name=='study':
         return study.compare(data['baseline'],data['updated'],data.get('allowances',[0.0]))
     if name=='continuity':

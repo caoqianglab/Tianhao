@@ -1,6 +1,6 @@
 """Plan pair retention across independent tissue banks without using return values."""
 from collections import defaultdict
-from math import fsum, isfinite
+from math import fsum, isfinite, log2
 from statistics import fmean
 
 from . import continuity, workflow
@@ -31,12 +31,33 @@ def _allocate(plans, allowance):
     return dict(intact=n, mismatch=total/len(plans), counts=list(counts), pairs=chosen)
 
 
+def _unit_values(rows, members):
+    """Require both channels on every original field of a specimen."""
+    values = {r["digest"]: log2(float(r["signal"]) / float(r["reference"]))
+              for r in rows if r["signal"] is not None and r["reference"] is not None}
+    return {key: fmean(values[d] for d in digests)
+            for key, digests in members.items() if all(d in values for d in digests)}
+
+
+def _readout(bank, original, chosen, before, after):
+    # The updated tissue-sorted partners may differ from both sets of pairs.
+    retained = set(map(tuple, original)).intersection(map(tuple, chosen))
+    changes = []
+    for lower, upper in sorted(retained):
+        lo, hi = (bank, lower), (bank, upper)
+        if lo in before and hi in before and lo in after and hi in after:
+            changes.append((after[hi] - after[lo]) - (before[hi] - before[lo]))
+    return dict(n=len(changes), delta=fmean(changes) if changes else None)
+
+
 def compare(baseline, updated, allowances=(0.,)):
     """Run two complete designs and allocate a shared mean mismatch budget.
 
     Each allowance is an additional fraction (0..1) over the mean of the
     bank-specific optima. Banks carry equal weight. Counts follow sorted
-    bank names. Recommendations do not change any observed pairing.
+    bank names. Each recommendation includes a bank-level readout of
+    complete directed pairs retained from baseline. Observed pairings
+    and the original bridge remain unchanged.
     """
     if not isinstance(allowances, (list, tuple)) or not 1 <= len(allowances) <= 64:
         raise InputError("Provide one to 64 allowances.")
@@ -46,9 +67,12 @@ def compare(baseline, updated, allowances=(0.,)):
     result = workflow.compare(baseline, updated)
     if len(result["updated"]) > 32:
         raise InputError("Use at most 32 banks for a joint design.")
-    tissue = defaultdict(list)
+    # workflow.compare has verified identical digest ownership in both states.
+    tissue, members = defaultdict(list), defaultdict(list)
     for field in updated["fields"]:
-        tissue[field["bank"], field["unit"]].append(field["tissue"])
+        key = field["bank"], field["unit"]
+        tissue[key].append(field["tissue"])
+        members[key].append(field["digest"])
     plans = {}
     for bank, current in result["updated"].items():
         rows = [dict(lower=a, upper=b, lo=fmean(tissue[bank, a]), hi=fmean(tissue[bank, b]))
@@ -56,4 +80,19 @@ def compare(baseline, updated, allowances=(0.,)):
         plans[bank] = continuity.solve(result["baseline"][bank]["pairs"], rows)
     result["plans"] = plans
     result["portfolio"] = [_allocate(plans, v) for v in allowances]
+    # Finalise all assignments before using the channels for matched changes.
+    before = _unit_values(baseline["returns"], members)
+    after = _unit_values(updated["returns"], members)
+    for choice in result["portfolio"]:
+        choice["readout"] = {
+            bank: _readout(bank, result["baseline"][bank]["pairs"], pairs, before, after)
+            for bank, pairs in choice["pairs"].items()
+        }
     return result
+
+
+def analyse(baseline, updated, allowances):
+    """Return only the per-bank frontiers and the choices in allowance order."""
+    result = compare(baseline, updated, allowances)
+    fronts = {bank: plan["frontier"] for bank, plan in result["plans"].items()}
+    return dict(fronts=fronts, choices=result["portfolio"])

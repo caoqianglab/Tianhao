@@ -149,3 +149,11 @@ This call runs the complete workflow for both states, then builds every bank's r
 For each total count the allocation step prefers the lowest summed cost and then the lexicographically first vector of counts in sorted bank order. The same specimen code can appear in different banks. Return values and missing channels have no influence on the recommendation. The observed designs, keys and readouts are unchanged. Use this option before locking a new design, and keep the original blind keys with their respective runs.
 
 The joint interface accepts at most 32 banks and 64 allowances per call. Each bank in this workflow supplies three pairs. For two bespoke panels of one to ten pairs each, use `continuity.solve` directly.
+
+### Reading retained comparisons
+
+Each recommendation in `portfolio` now carries a `readout` entry for every bank. The selection step finishes before readout. A directed pair is eligible for change estimation if it matches a pair from the **original baseline**, even when its position in the panel has changed. The sorted update is a separate design and cannot serve as the historical reference.
+
+For each specimen, use every field in its own bank. A missing channel record makes the specimen unavailable. The change for a complete pair is the updated upper-minus-lower contrast minus its baseline counterpart on the log2 signal-to-reference scale. Each bank reports the count `n` and the mean change `delta`. A bank without a complete shared pair reports zero and `None`. The calculation assumes comparable individual channel measurements across states.
+
+Call `study.analyse(baseline, updated, allowances)` to obtain just the bank-specific alternatives (`fronts`) and the selected designs with their paired readouts (`choices`). Use `study.compare` when you also want both original designs and the record of lost partners.
